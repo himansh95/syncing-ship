@@ -208,6 +208,56 @@ The app intentionally does not support dark theme:
 - Check if app is already installed (uninstall first)
 - Verify device architecture compatibility
 
+## 🗂️ Version Control
+
+### Git Repository Setup
+The project uses Git for version control with a comprehensive `.gitignore` file that excludes:
+- Build artifacts (`build/`, `*.apk`, `*.aab`)
+- Local configuration (`local.properties`)
+- IDE files (`.idea/`, `*.iml`)
+- System files (`.DS_Store`)
+- Gradle cache (`.gradle/`)
+
+### Important Git Commands
+```bash
+# Clone repository (when shared)
+git clone <repository-url>
+
+# Create local.properties file after cloning
+echo "sdk.dir=/Users/$(whoami)/Library/Android/sdk" > local.properties
+
+# View commit history
+git log --oneline
+
+# Check status
+git status
+
+# Add changes
+git add .
+
+# Commit changes
+git commit -m "Your commit message"
+
+# Create new branch for features
+git checkout -b feature/your-feature-name
+```
+
+### Files Tracked by Git
+✅ **Included in version control:**
+- Source code (`app/src/`)
+- Build configurations (`build.gradle`, `gradle.properties`)
+- App resources (layouts, drawables, values)
+- Documentation (`README.md`)
+- Gradle wrapper (`gradlew`, `gradle/`)
+- Project configuration (`.gitignore`, `settings.gradle`)
+
+❌ **Excluded from version control:**
+- `local.properties` (contains local SDK paths)
+- `build/` directories (generated files)
+- `.gradle/` cache
+- IDE configuration files
+- APK/AAB files
+
 ## 📄 License
 
 This project is for educational/development purposes.
