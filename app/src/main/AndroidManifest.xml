@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Samsung Health SDK permissions -->
+    <uses-permission android:name="com.samsung.android.providers.health.permission.READ" />
+    <uses-permission android:name="com.samsung.android.providers.health.permission.WRITE" />
+    
+    <!-- Standard permissions for health data -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -13,14 +20,26 @@
         android:theme="@style/Theme.SyncingShip"
         tools:targetApi="31">
         <activity
-            android:name=".MainActivity"
-            android:exported="true">
+            android:name=".activity.HealthMainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".activity.StepActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.HeartRateActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.NutritionActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.SleepActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.ChooseFoodActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.UpdateFoodActivity"
+            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

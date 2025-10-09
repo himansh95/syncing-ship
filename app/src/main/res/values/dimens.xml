@@ -1,4 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Original dimensions -->
     <dimen name="fab_margin">16dp</dimen>
+    
+    <!-- Samsung Health demo dimensions -->
+    <dimen name="layout_margin">16dp</dimen>
+    <dimen name="padding">16dp</dimen>
+    <dimen name="layout_margin_top">8dp</dimen>
+    <dimen name="card_view_margin">8dp</dimen>
+    <dimen name="card_view_radius">8dp</dimen>
+    <dimen name="main_layout_margin">16dp</dimen>
+    <dimen name="image_layout_width">40dp</dimen>
+    <dimen name="text_size">16sp</dimen>
+    <dimen name="layout_margin_start">16dp</dimen>
+    <dimen name="card_view_margin_top">16dp</dimen>
+    
+    <!-- Additional common dimensions -->
+    <dimen name="small_padding">8dp</dimen>
+    <dimen name="medium_padding">12dp</dimen>
+    <dimen name="large_padding">24dp</dimen>
+    <dimen name="small_margin">8dp</dimen>
+    <dimen name="medium_margin">12dp</dimen>
+    <dimen name="large_margin">24dp</dimen>
+    
+    <!-- Text sizes -->
+    <dimen name="small_text_size">12sp</dimen>
+    <dimen name="medium_text_size">14sp</dimen>
+    <dimen name="large_text_size">18sp</dimen>
+    <dimen name="title_text_size">20sp</dimen>
+    
+    <!-- Button and touch target sizes -->
+    <dimen name="button_height">48dp</dimen>
+    <dimen name="touch_target_size">48dp</dimen>
+    
+    <!-- Image dimensions -->
+    <dimen name="small_image_size">24dp</dimen>
+    <dimen name="medium_image_size">32dp</dimen>
+    <dimen name="large_image_size">48dp</dimen>
+    
+    <!-- Additional dimensions for Samsung Health demo -->
+    <dimen name="layout_margin_bottom">16dp</dimen>
+    <dimen name="layout_margin_end">16dp</dimen>
+    <dimen name="margin_start">16dp</dimen>
+    <dimen name="date_tv_width">120dp</dimen>
+    <dimen name="date_text_size">14sp</dimen>
+    <dimen name="list_layout_margin">8dp</dimen>
+    <dimen name="list_text_size">14sp</dimen>
+    <dimen name="list_margin_start">8dp</dimen>
+    <dimen name="total_layout_height">40dp</dimen>
+    <dimen name="total_unit_layout_margin_bottom">8dp</dimen>
+    <dimen name="card_view_padding">12dp</dimen>
+    
+    <!-- Additional spacing dimensions -->
+    <dimen name="zero_margin">0dp</dimen>
+    <dimen name="micro_margin">2dp</dimen>
+    <dimen name="tiny_margin">4dp</dimen>
+    <dimen name="huge_margin">32dp</dimen>
+    
+    <!-- Layout specific dimensions -->
+    <dimen name="card_elevation">4dp</dimen>
+    <dimen name="divider_height">1dp</dimen>
+    <dimen name="toolbar_height">56dp</dimen>
+    <dimen name="list_item_height">48dp</dimen>
+    <dimen name="list_item_two_line_height">72dp</dimen>
+    
+    <!-- More missing dimensions -->
+    <dimen name="list_detail_size">12sp</dimen>
+    <dimen name="info_size">14sp</dimen>
+    <dimen name="separator_height">1dp</dimen>
+    <dimen name="separator_margin_top">8dp</dimen>
+    <dimen name="list_item_padding">12dp</dimen>
+    <dimen name="list_margin_top">8dp</dimen>
+    <dimen name="update_food_text_size">14sp</dimen>
 </resources>
