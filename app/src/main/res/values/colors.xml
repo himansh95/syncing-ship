@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ship/Ocean themed colors - Light theme only -->
+    <color name="ocean_blue_light">#FF2196F3</color>
+    <color name="ocean_blue">#FF1976D2</color>
+    <color name="ocean_blue_dark">#FF1565C0</color>
+    <color name="ship_white">#FFFFFFFF</color>
+    <color name="sail_cream">#FFF8F9FA</color>
+    <color name="rope_brown">#FF8D6E63</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

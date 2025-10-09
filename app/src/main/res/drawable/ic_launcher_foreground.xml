@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ship hull -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,65 L84,65 Q88,65 88,61 L88,55 Q88,51 84,51 L24,51 Q20,51 20,55 L20,61 Q20,65 24,65 Z"/>
+    
+    <!-- Ship deck -->
+    <path
+        android:fillColor="#E3F2FD"
+        android:pathData="M26,58 L82,58 L82,52 L26,52 Z"/>
+    
+    <!-- Main mast -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M54,30 L54,52"/>
+    
+    <!-- Main sail -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,32 Q34,30 36,30 L72,30 Q74,30 74,32 L74,48 Q74,50 72,50 L36,50 Q34,50 34,48 Z"/>
+    
+    <!-- Sync arrows on sail -->
+    <path
+        android:fillColor="#2196F3"
+        android:pathData="M42,38 L48,35 L48,37 L52,37 L52,39 L48,39 L48,41 Z"/>
+    <path
+        android:fillColor="#2196F3"
+        android:pathData="M66,43 L60,46 L60,44 L56,44 L56,42 L60,42 L60,40 Z"/>
+    
+    <!-- Ship flag -->
+    <path
+        android:fillColor="#FF5722"
+        android:pathData="M54,30 L62,28 L62,34 L54,32 Z"/>
+    
+    <!-- Water splash effects -->
+    <path
+        android:fillColor="#81D4FA"
+        android:pathData="M18,66 Q20,64 22,66 Q20,68 18,66 Z"
+        android:fillAlpha="0.7"/>
+    <path
+        android:fillColor="#81D4FA"
+        android:pathData="M86,66 Q88,64 90,66 Q88,68 86,66 Z"
+        android:fillAlpha="0.7"/>
+</vector>

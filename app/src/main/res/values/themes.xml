@@ -1,0 +1,17 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme - Light theme only, no dark theme support -->
+    <style name="Theme.SyncingShip" parent="Theme.MaterialComponents.Light.DarkActionBar">
+        <!-- Primary ocean blue colors -->
+        <item name="colorPrimary">@color/ocean_blue</item>
+        <item name="colorPrimaryVariant">@color/ocean_blue_dark</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <!-- Secondary ship colors -->
+        <item name="colorSecondary">@color/ocean_blue_light</item>
+        <item name="colorSecondaryVariant">@color/rope_brown</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <!-- Status bar color -->
+        <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
+        <!-- Force light theme, disable dark theme -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
+</resources>
