@@ -43,9 +43,7 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
             android.util.Log.e("HealthMainActivity", "Failed to initialize Samsung Health SDK", e)
             showToast(this, "Samsung Health SDK initialization failed: ${e.message}")
             return
-        }
-
-        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition and Step buttons and set sdk version */
+        }        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition, Step and Exercise buttons and set sdk version */
         DataBindingUtil
             .setContentView<HealthMainBinding>(this, R.layout.health_main)
             .run {
@@ -53,6 +51,7 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
                 cvStep.setOnClickListener(this@HealthMainActivity)
                 cvHeartRate.setOnClickListener(this@HealthMainActivity)
                 cvSleep.setOnClickListener(this@HealthMainActivity)
+                cvExercise.setOnClickListener(this@HealthMainActivity)
                 versionValue.text = SdkVersion.getVersionName()
             }
 
@@ -121,15 +120,24 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
                     permSet,
                     AppConstants.HEART_RATE_ACTIVITY
                 )
-            }
-
-            R.id.cv_sleep -> {
+            }            R.id.cv_sleep -> {
                 val permSet = mutableSetOf(
                     Permission.of(DataTypes.SLEEP, AccessType.READ),
                     Permission.of(DataTypes.BLOOD_OXYGEN, AccessType.READ),
                     Permission.of(DataTypes.SKIN_TEMPERATURE, AccessType.READ)
                 )
                 healthMainViewModel.checkForPermission(this, permSet, AppConstants.SLEEP_ACTIVITY)
+            }
+
+            R.id.cv_exercise -> {
+                val permSet = mutableSetOf(
+                    Permission.of(DataTypes.EXERCISE, AccessType.READ)
+                )
+                healthMainViewModel.checkForPermission(
+                    this,
+                    permSet,
+                    AppConstants.EXERCISE_ACTIVITY
+                )
             }
         }
     }
@@ -148,14 +156,13 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
                 }
             }
         }
-    }
-
-    private fun launchRespectiveActivity(activityId: Int) {
+    }    private fun launchRespectiveActivity(activityId: Int) {
         val intent = when (activityId) {
             AppConstants.NUTRITION_ACTIVITY -> Intent(this, NutritionActivity::class.java)
             AppConstants.STEP_ACTIVITY -> Intent(this, StepActivity::class.java)
             AppConstants.HEART_RATE_ACTIVITY -> Intent(this, HeartRateActivity::class.java)
             AppConstants.SLEEP_ACTIVITY -> Intent(this, SleepActivity::class.java)
+            AppConstants.EXERCISE_ACTIVITY -> Intent(this, ExerciseActivity::class.java)
             else -> null
         }
         if (intent != null) {

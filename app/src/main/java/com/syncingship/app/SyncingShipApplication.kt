@@ -13,11 +13,10 @@ class SyncingShipApplication : Application() {
         super.onCreate()
         
         try {
-            // Initialize Samsung Health SDK
-            HealthDataService.initialize(this)
-            Log.d("SyncingShipApp", "Samsung Health SDK initialized successfully")
+            // Samsung Health SDK will be initialized when getStore() is called
+            Log.d("SyncingShipApp", "Application started successfully")
         } catch (e: Exception) {
-            Log.e("SyncingShipApp", "Failed to initialize Samsung Health SDK", e)
+            Log.e("SyncingShipApp", "Application startup failed", e)
         }
     }
 }

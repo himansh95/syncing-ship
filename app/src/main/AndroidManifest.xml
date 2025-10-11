@@ -8,6 +8,8 @@
     
     <!-- Standard permissions for health data -->
     <uses-permission android:name="android.permission.INTERNET" />
+    
+
 
     <application
         android:allowBackup="true"
@@ -35,6 +37,8 @@
         <activity android:name=".activity.NutritionActivity"
             android:screenOrientation="portrait" />
         <activity android:name=".activity.SleepActivity"
+            android:screenOrientation="portrait" />
+        <activity android:name=".activity.ExerciseActivity"
             android:screenOrientation="portrait" />
         <activity android:name=".activity.ChooseFoodActivity"
             android:screenOrientation="portrait" />

@@ -56,6 +56,15 @@ class HealthViewModelFactory(private val context: Context) : ViewModelProvider.F
             }
         }
 
+        ExerciseViewModel::class.java -> {
+            try {
+                ExerciseViewModel(HealthDataService.getStore(context))
+            } catch (e: Exception) {
+                Log.e("HealthViewModelFactory", "Failed to create ExerciseViewModel", e)
+                throw e
+            }
+        }
+
         ChooseFoodViewModel::class.java ->
             ChooseFoodViewModel(HealthDataService.getStore(context))
 
