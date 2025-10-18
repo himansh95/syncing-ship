@@ -48,13 +48,11 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         }        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition, Step and Exercise buttons and set sdk version */
         DataBindingUtil
             .setContentView<HealthMainBinding>(this, R.layout.health_main)
-            .run {
-                cvNutrition.setOnClickListener(this@HealthMainActivity)
+            .run {                cvNutrition.setOnClickListener(this@HealthMainActivity)
                 cvStep.setOnClickListener(this@HealthMainActivity)
                 cvHeartRate.setOnClickListener(this@HealthMainActivity)
                 cvSleep.setOnClickListener(this@HealthMainActivity)
                 cvExercise.setOnClickListener(this@HealthMainActivity)
-                cvHealthConnect.setOnClickListener(this@HealthMainActivity)
                 versionValue.text = SdkVersion.getVersionName()
             }
 
@@ -140,12 +138,6 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                     permSet,
                     AppConstants.EXERCISE_ACTIVITY
                 )
-            }
-
-            R.id.cv_health_connect -> {
-                // Launch Health Connect activity directly
-                val intent = Intent(this, HealthConnectActivity::class.java)
-                startActivity(intent)
             }
         }
     }

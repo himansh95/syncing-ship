@@ -132,9 +132,7 @@
                         android:textSize="@dimen/text_size"
                         android:textStyle="bold" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <androidx.cardview.widget.CardView
+            </androidx.cardview.widget.CardView>            <androidx.cardview.widget.CardView
                 android:id="@+id/cv_exercise"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -159,36 +157,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="@dimen/layout_margin_start"
                         android:text="@string/exercise"
-                        android:textSize="@dimen/text_size"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <androidx.cardview.widget.CardView
-                android:id="@+id/cv_health_connect"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_view_margin_top"
-                app:cardCornerRadius="@dimen/card_view_radius">
-
-                <LinearLayout
-                    android:id="@+id/bt_health_connect"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="@dimen/main_layout_margin"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="@dimen/image_layout_width"
-                        android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/ic_health_connect" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/layout_margin_start"
-                        android:text="@string/health_connect"
                         android:textSize="@dimen/text_size"
                         android:textStyle="bold" />
                 </LinearLayout>
