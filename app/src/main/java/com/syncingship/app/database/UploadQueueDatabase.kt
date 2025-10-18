@@ -7,14 +7,15 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [UploadQueueEntity::class],
-    version = 1,
+    entities = [UploadQueueEntity::class, ChangeTokenEntity::class],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class UploadQueueDatabase : RoomDatabase() {
     
     abstract fun uploadQueueDao(): UploadQueueDao
+    abstract fun changeTokenDao(): ChangeTokenDao
     
     companion object {
         @Volatile

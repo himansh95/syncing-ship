@@ -18,5 +18,6 @@ data class UploadQueueEntity(
     val lastAttempt: Long? = null,
     val errorMessage: String? = null,
     val stravaActivityId: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val gpxData: String? = null  // Store complete GPX content for background upload
 )

@@ -3,12 +3,18 @@ package com.syncingship.app.workers
 import android.content.Context
 import android.util.Log
 import androidx.work.*
+import com.syncingship.app.api.StravaApiClient
 import com.syncingship.app.database.UploadQueueDatabase
 import com.syncingship.app.database.UploadStatus
 import com.syncingship.app.utils.NotificationHelper
 import com.syncingship.app.utils.StravaAuthManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(
@@ -21,6 +27,7 @@ class SyncWorker(
     private val dao = database.uploadQueueDao()
     private val authManager = StravaAuthManager(context)
     private val notificationHelper = NotificationHelper(context)
+    private val apiService = StravaApiClient.apiService
     
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
@@ -46,25 +53,45 @@ class SyncWorker(
             var successCount = 0
             var failureCount = 0
             
-            // NOTE: Background sync currently only retries failed uploads
-            // Initial uploads must be added to queue from the UI where HealthDataStore is available
-            // This is because Workers cannot easily access Samsung Health SDK's HealthDataStore
-            
-            Log.w(TAG, "Background sync is not fully implemented - pending uploads require manual retry")
-            
-            // For now, just mark all pending items as requiring manual retry
+            // Process each pending upload using stored GPX data
             for (item in pendingUploads) {
                 try {
-                    Log.d(TAG, "Marking exercise for manual retry: ${item.exerciseName}")
+                    Log.d(TAG, "Processing upload for exercise: ${item.exerciseName}")
                     
-                    // Update status to retrying so user knows to manually upload
+                    // Check if GPX data is available
+                    if (item.gpxData.isNullOrEmpty()) {
+                        Log.w(TAG, "No GPX data stored for ${item.exerciseName}, marking as failed")
+                        dao.markAsFailed(
+                            item.exerciseId,
+                            "No GPX data available - exercise may not have location data"
+                        )
+                        failureCount++
+                        continue
+                    }
+                    
+                    // Update status to uploading
                     dao.update(item.copy(
-                        status = UploadStatus.FAILED,
-                        errorMessage = "Background sync not available - please upload manually",
+                        status = UploadStatus.UPLOADING,
                         lastAttempt = System.currentTimeMillis()
                     ))
                     
-                    failureCount++
+                    // Upload to Strava using stored GPX data
+                    val result = uploadToStrava(item)
+                    
+                    if (result.isSuccess) {
+                        val activityId = result.getOrNull() ?: "uploaded"
+                        dao.markAsSuccess(item.exerciseId, activityId)
+                        successCount++
+                        Log.d(TAG, "Successfully uploaded ${item.exerciseName}")
+                    } else {
+                        val error = result.exceptionOrNull()?.message ?: "Unknown error"
+                        handleUploadFailure(item, error)
+                        failureCount++
+                        Log.e(TAG, "Failed to upload ${item.exerciseName}: $error")
+                    }
+                    
+                    // Rate limiting: wait 2 seconds between uploads
+                    Thread.sleep(2000)
                     
                 } catch (e: Exception) {
                     Log.e(TAG, "Error uploading ${item.exerciseName}: ${e.message}", e)
@@ -116,6 +143,60 @@ class SyncWorker(
                 retryCount = newRetryCount,
                 errorMessage = error
             ))
+        }
+    }
+    
+    /**
+     * Upload exercise to Strava using stored GPX data
+     */
+    private suspend fun uploadToStrava(item: com.syncingship.app.database.UploadQueueEntity): kotlin.Result<String> {
+        return withContext(Dispatchers.IO) {
+            try {
+                // Get access token
+                val accessToken = authManager.getAccessToken()
+                    ?: return@withContext kotlin.Result.failure(Exception("No access token"))
+                
+                // Create temp GPX file from stored data
+                val gpxFile = File(context.cacheDir, "temp_${item.exerciseId}.gpx")
+                gpxFile.writeText(item.gpxData ?: "")
+                
+                try {
+                    // Prepare multipart request
+                    val requestFile = gpxFile.asRequestBody("application/gpx+xml".toMediaTypeOrNull())
+                    val body = MultipartBody.Part.createFormData("file", gpxFile.name, requestFile)
+                    
+                    val dataType = "gpx".toRequestBody("text/plain".toMediaTypeOrNull())
+                    val name = item.exerciseName.toRequestBody("text/plain".toMediaTypeOrNull())
+                    val description = "Uploaded from Syncing Ship (Background Sync)".toRequestBody("text/plain".toMediaTypeOrNull())
+                    val activityType = "workout".toRequestBody("text/plain".toMediaTypeOrNull())
+                    
+                    // Upload to Strava
+                    val response = apiService.uploadActivity(
+                        authorization = "Bearer $accessToken",
+                        file = body,
+                        dataType = dataType,
+                        name = name,
+                        description = description,
+                        activityType = activityType
+                    )
+                    
+                    if (response.isSuccessful) {
+                        val uploadResponse = response.body()
+                        Log.d(TAG, "Upload successful: ${uploadResponse?.status}")
+                        kotlin.Result.success(uploadResponse?.id?.toString() ?: "uploaded")
+                    } else {
+                        val errorBody = response.errorBody()?.string()
+                        Log.e(TAG, "Upload failed: $errorBody")
+                        kotlin.Result.failure(Exception("Upload failed: ${response.code()}"))
+                    }
+                } finally {
+                    // Clean up temp file
+                    gpxFile.delete()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error uploading to Strava", e)
+                kotlin.Result.failure(e)
+            }
         }
     }
     

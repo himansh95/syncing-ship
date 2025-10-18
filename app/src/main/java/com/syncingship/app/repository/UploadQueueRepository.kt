@@ -30,6 +30,14 @@ class UploadQueueRepository(context: Context) {
                     return@withContext false
                 }
                 
+                // Generate GPX data now while we have access to Samsung Health
+                val gpxContent = try {
+                    GpxUtils.generateGpxContent(exerciseData)
+                } catch (e: Exception) {
+                    Log.e("UploadQueueRepository", "Failed to generate GPX content", e)
+                    return@withContext false
+                }
+                
                 // Extract exercise information
                 // Use startTime + hashCode as unique ID since HealthDataPoint doesn't have an id property
                 val startTimeMillis = exerciseData.startTime.toEpochMilli()
@@ -57,7 +65,8 @@ class UploadQueueRepository(context: Context) {
                     endTime = endTime,
                     distance = distance,
                     calories = calories,
-                    status = UploadStatus.PENDING
+                    status = UploadStatus.PENDING,
+                    gpxData = gpxContent  // Store complete GPX for background upload
                 )
                 
                 dao.insert(queueEntity)
