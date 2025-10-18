@@ -4,6 +4,13 @@ plugins {
     id 'kotlin-parcelize'
 }
 
+// Load API keys from local.properties
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+
 android {
     namespace 'com.syncingship.app'
     compileSdk 34
@@ -14,11 +21,16 @@ android {
         targetSdk 33
         versionCode 1
         versionName "1.0"
+        
+        // Inject Strava API credentials as BuildConfig fields
+        buildConfigField "String", "STRAVA_CLIENT_ID", "\"${localProperties.getProperty('strava.client.id', '')}\""
+        buildConfigField "String", "STRAVA_CLIENT_SECRET", "\"${localProperties.getProperty('strava.client.secret', '')}\""
     }
 
     buildFeatures {
         dataBinding true
         viewBinding true
+        buildConfig true  // Enable BuildConfig generation
     }
 
     buildTypes {
@@ -69,6 +81,9 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.11.0'
     implementation 'com.squareup.retrofit2:retrofit:2.9.0'
     implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
+    
+    // Strava API integration
+    implementation 'com.squareup.okhttp3:logging-interceptor:4.11.0'
     
     // Additional support libraries
     implementation 'androidx.appcompat:appcompat:1.6.1'

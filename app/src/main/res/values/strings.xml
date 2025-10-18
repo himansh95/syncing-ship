@@ -70,4 +70,15 @@
     <string name="data_source_other">"Other Client</string>
     <string name="data_source_dairy">"Health Dairy</string>
     <string name="times">" \u0078 "</string>
+    
+    <!-- Strava Integration -->
+    <string name="upload_to_strava">Upload to Strava</string>
+    <string name="connect_strava">Connect to Strava</string>
+    <string name="strava_connected">Strava Connected</string>
+    <string name="strava_disconnected">Strava Disconnected</string>
+    <string name="uploading_to_strava">Uploading to Strava...</string>
+    <string name="upload_success">Successfully uploaded to Strava!</string>
+    <string name="upload_failed">Failed to upload to Strava</string>
+    <string name="no_location_data">No location data available</string>
+    <string name="strava_auth_required">Please connect to Strava first</string>
 </resources>

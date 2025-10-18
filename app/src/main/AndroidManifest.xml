@@ -45,6 +45,20 @@
             android:screenOrientation="portrait" />
         <activity android:name=".activity.UpdateFoodActivity"
             android:screenOrientation="portrait" />
+        <activity 
+            android:name=".activity.StravaAuthActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="syncingship"
+                    android:host="callback" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

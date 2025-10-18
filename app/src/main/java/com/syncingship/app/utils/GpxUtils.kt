@@ -595,4 +595,23 @@ object GpxUtils {
         
         return null
     }
+
+    fun getExerciseName(exerciseData: HealthDataPoint): String {
+        val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
+        val exerciseTypeName = exerciseType?.name ?: "Exercise"
+        val startTime = exerciseData.startTime.toEpochMilli()
+        val dateFormat = java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault())
+        val timestamp = dateFormat.format(java.util.Date(startTime))
+        return "$exerciseTypeName - $timestamp"
+    }
+    
+    fun generateGpxContent(exerciseData: HealthDataPoint): String {
+        val locationPoints = getLocationData(exerciseData)
+        val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
+        val exerciseTypeName = exerciseType?.name ?: "Exercise"
+        val startTime = exerciseData.startTime.toEpochMilli()
+        val exerciseMetadata = extractExerciseMetadata(exerciseData)
+        
+        return buildGpxContent(locationPoints, exerciseTypeName, startTime, exerciseMetadata)
+    }
 }

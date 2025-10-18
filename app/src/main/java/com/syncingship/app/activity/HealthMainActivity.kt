@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.Lifecycle
@@ -18,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.syncingship.app.R
 import com.syncingship.app.databinding.HealthMainBinding
 import com.syncingship.app.utils.AppConstants
+import com.syncingship.app.utils.StravaAuthManager
 import com.syncingship.app.utils.resolveException
 import com.syncingship.app.utils.showToast
 import com.syncingship.app.viewmodel.HealthMainViewModel
@@ -31,9 +33,13 @@ import kotlinx.coroutines.launch
 class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
     
     private lateinit var healthMainViewModel: HealthMainViewModel
+    private lateinit var stravaAuthManager: StravaAuthManager
+    private lateinit var binding: HealthMainBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        stravaAuthManager = StravaAuthManager(this)
 
         try {
             // Try to create HealthMainViewModel with proper error handling
@@ -45,16 +51,22 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
             android.util.Log.e("HealthMainActivity", "Failed to initialize Samsung Health SDK", e)
             showToast(this, "Samsung Health SDK initialization failed: ${e.message}")
             return
-        }        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition, Step and Exercise buttons and set sdk version */
-        DataBindingUtil
+        }
+        
+        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition, Step and Exercise buttons and set sdk version */
+        binding = DataBindingUtil
             .setContentView<HealthMainBinding>(this, R.layout.health_main)
-            .run {                cvNutrition.setOnClickListener(this@HealthMainActivity)
+            .apply {
+                cvNutrition.setOnClickListener(this@HealthMainActivity)
                 cvStep.setOnClickListener(this@HealthMainActivity)
                 cvHeartRate.setOnClickListener(this@HealthMainActivity)
                 cvSleep.setOnClickListener(this@HealthMainActivity)
                 cvExercise.setOnClickListener(this@HealthMainActivity)
+                btnConnectStrava.setOnClickListener(this@HealthMainActivity)
                 versionValue.text = SdkVersion.getVersionName()
             }
+
+        updateStravaButtonText()
 
         /** Show toast on exception occurrence **/
 
@@ -90,6 +102,11 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
     override fun onStop() {
         super.onStop()
         healthMainViewModel.setDefaultValueToExceptionResponse()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateStravaButtonText()
     }
 
     override fun onClick(view: View?) {
@@ -139,6 +156,9 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                     AppConstants.EXERCISE_ACTIVITY
                 )
             }
+            R.id.btn_connect_strava -> {
+                handleStravaConnect()
+            }
         }
     }
 
@@ -167,6 +187,42 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         }
         if (intent != null) {
             startActivity(intent)
+        }
+    }
+    
+    private fun handleStravaConnect() {
+        if (stravaAuthManager.isAuthenticated()) {
+            // Show disconnect dialog
+            showStravaDisconnectDialog()
+        } else {
+            // Start authentication
+            val intent = Intent(this, StravaAuthActivity::class.java)
+            startActivity(intent)
+        }
+    }
+    
+    private fun showStravaDisconnectDialog() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Disconnect Strava")
+            .setMessage("Are you sure you want to disconnect from Strava?")
+            .setPositiveButton("Disconnect") { _, _ ->
+                stravaAuthManager.clearTokens()
+                updateStravaButtonText()
+                showToast(this, getString(R.string.strava_disconnected))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+    
+    private fun updateStravaButtonText() {
+        if (stravaAuthManager.isAuthenticated()) {
+            binding.btnConnectStrava.text = getString(R.string.strava_connected)
+            binding.btnConnectStrava.backgroundTintList = 
+                android.content.res.ColorStateList.valueOf(getColor(android.R.color.holo_green_dark))
+        } else {
+            binding.btnConnectStrava.text = getString(R.string.connect_strava)
+            binding.btnConnectStrava.backgroundTintList = 
+                android.content.res.ColorStateList.valueOf(getColor(android.R.color.holo_orange_dark))
         }
     }
 }

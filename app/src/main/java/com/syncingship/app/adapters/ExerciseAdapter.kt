@@ -14,13 +14,17 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.databinding.DataBindingUtil
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.syncingship.app.R
 import com.syncingship.app.databinding.ExerciseListItemBinding
 import com.syncingship.app.utils.GpxUtils
+import com.syncingship.app.utils.StravaUploader
 import android.util.Log
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.request.DataType
+import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -147,6 +151,9 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             // Check if exercise has location data and show/hide download button accordingly
             setupDownloadButton(exerciseData)
             
+            // Setup Strava upload button
+            setupStravaUploadButton(exerciseData)
+            
             // Display location data information
             displayLocationData(exerciseData)
         }
@@ -172,6 +179,75 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                 }
             } catch (e: Exception) {
                 Log.e("ExerciseAdapter", "Error setting up download button", e)
+            }
+        }
+        
+        private fun setupStravaUploadButton(exerciseData: HealthDataPoint) {
+            try {
+                val context = binding.root.context
+                val hasLocationData = GpxUtils.hasLocationData(exerciseData)
+                
+                if (hasLocationData) {
+                    binding.uploadStravaButton.visibility = View.VISIBLE
+                    binding.uploadStravaButton.setOnClickListener {
+                        handleStravaUpload(exerciseData)
+                    }
+                    Log.d("ExerciseAdapter", "Strava upload button made VISIBLE")
+                } else {
+                    binding.uploadStravaButton.visibility = View.GONE
+                    Log.d("ExerciseAdapter", "Strava upload button hidden - no location data")
+                }
+            } catch (e: Exception) {
+                Log.e("ExerciseAdapter", "Error setting up Strava upload button", e)
+            }
+        }
+        
+        private fun handleStravaUpload(exerciseData: HealthDataPoint) {
+            val context = binding.root.context
+            
+            // Check if context is a LifecycleOwner (Activity or Fragment)
+            if (context !is LifecycleOwner) {
+                Toast.makeText(context, "Unable to upload from this context", Toast.LENGTH_SHORT).show()
+                return
+            }
+            
+            val stravaUploader = StravaUploader(context)
+            
+            // Check if authenticated
+            if (!stravaUploader.isAuthenticated()) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.strava_auth_required),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
+            
+            // Show uploading message
+            Toast.makeText(
+                context,
+                context.getString(R.string.uploading_to_strava),
+                Toast.LENGTH_SHORT
+            ).show()
+            
+            // Disable button during upload
+            binding.uploadStravaButton.isEnabled = false
+            
+            // Upload to Strava
+            context.lifecycleScope.launch {
+                val result = stravaUploader.uploadExercise(exerciseData)
+                
+                // Re-enable button
+                binding.uploadStravaButton.isEnabled = true
+                
+                result.onSuccess { message ->
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    Log.i("ExerciseAdapter", "Strava upload successful")
+                }.onFailure { error ->
+                    val errorMessage = error.message ?: context.getString(R.string.upload_failed)
+                    Toast.makeText(context, errorMessage, Toast.LENGTH_LONG).show()
+                    Log.e("ExerciseAdapter", "Strava upload failed", error)
+                }
             }
         }
         
