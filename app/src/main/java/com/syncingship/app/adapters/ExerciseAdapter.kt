@@ -3,15 +3,25 @@
  */
 package com.syncingship.app.adapters
 
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.databinding.DataBindingUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.syncingship.app.R
 import com.syncingship.app.databinding.ExerciseListItemBinding
+import com.syncingship.app.utils.GpxUtils
 import android.util.Log
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.request.DataType
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -47,6 +57,7 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
 
         fun bind(exerciseData: HealthDataPoint) {
             // Debug: Log the HealthDataPoint for analysis
+            Log.d("ExerciseAdapter", "=== BIND METHOD CALLED ===")
             Log.d("ExerciseAdapter", "Exercise HealthDataPoint: $exerciseData")
             Log.d("ExerciseAdapter", "Start time: ${exerciseData.startTime}")
             Log.d("ExerciseAdapter", "End time: ${exerciseData.endTime}")
@@ -103,9 +114,7 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                                     else -> 0.0
                                 }
                                 totalDistance += distance
-                                
 
-                                
                                 Log.d("ExerciseAdapter", "Session - Calories: $calories, Distance: $distance meters")
                             } catch (e: Exception) {
                                 Log.e("ExerciseAdapter", "Error extracting session data", e)
@@ -134,11 +143,170 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                 binding.calories.text = "Error"
                 binding.distance.text = "Error"
             }
+            
+            // Check if exercise has location data and show/hide download button accordingly
+            setupDownloadButton(exerciseData)
+            
+            // Display location data information
+            displayLocationData(exerciseData)
         }
-
+        
+        private fun setupDownloadButton(exerciseData: HealthDataPoint) {
+            try {
+                Log.d("ExerciseAdapter", "=== Setting up download button ===")
+                Log.d("ExerciseAdapter", "About to call GpxUtils.hasLocationData()...")
+                val hasLocationData = GpxUtils.hasLocationData(exerciseData)
+                Log.d("ExerciseAdapter", "GpxUtils returned: $hasLocationData")
+                Log.d("ExerciseAdapter", "Exercise has location data: $hasLocationData")
+                
+                if (hasLocationData) {
+                    binding.downloadGpxButton.visibility = View.VISIBLE
+                    binding.downloadGpxButton.setOnClickListener {
+                        Log.d("ExerciseAdapter", "GPX download button clicked!")
+                        handleGpxDownload(exerciseData)
+                    }
+                    Log.d("ExerciseAdapter", "Download GPX button made VISIBLE")
+                } else {
+                    binding.downloadGpxButton.visibility = View.GONE
+                    Log.d("ExerciseAdapter", "Download GPX button hidden - no location data")
+                }
+            } catch (e: Exception) {
+                Log.e("ExerciseAdapter", "Error setting up download button", e)
+            }
+        }
+        
+        private fun displayLocationData(exerciseData: HealthDataPoint) {
+            try {
+                Log.d("ExerciseAdapter", "Extracting location data...")
+                
+                // Get location data from sessions -> route
+                val locationPoints = mutableListOf<com.samsung.android.sdk.health.data.data.entries.ExerciseLocation>()
+                val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
+                
+                if (sessions is List<*>) {
+                    sessions.forEach { session ->
+                        session?.let { sessionObj ->
+                            try {
+                                val getRouteMethod = sessionObj.javaClass.getMethod("getRoute")
+                                val route = getRouteMethod.invoke(sessionObj)
+                                if (route is List<*>) {
+                                    route.forEach { location ->
+                                        Log.d("ExerciseAdapter", "Extracted location object: $location")
+                                        if (location is com.samsung.android.sdk.health.data.data.entries.ExerciseLocation) {
+                                            locationPoints.add(location)
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                Log.e("ExerciseAdapter", "Error extracting route from session", e)
+                            }
+                        }
+                    }
+                }
+                
+                if (locationPoints.isNotEmpty()) {
+                    binding.locationLayout.visibility = View.VISIBLE
+                    
+                    // Display location information
+                    val firstPoint = locationPoints.first()
+                    val lastPoint = locationPoints.last()
+                    
+                    val locationInfo = buildString {
+                        append("GPS Points: ${locationPoints.size}\n")
+                        append("Start: ${String.format("%.6f", firstPoint.latitude)}, ${String.format("%.6f", firstPoint.longitude)}\n")
+                        
+                        if (locationPoints.size > 1) {
+                            append("End: ${String.format("%.6f", lastPoint.latitude)}, ${String.format("%.6f", lastPoint.longitude)}")
+                        }
+                        
+                        // Calculate elevation gain if altitude data is available
+                        val altitudes = locationPoints.mapNotNull { it.altitude }
+                        if (altitudes.isNotEmpty()) {
+                            val minAlt = altitudes.minOrNull() ?: 0.0f
+                            val maxAlt = altitudes.maxOrNull() ?: 0.0f
+                            val elevationGain = maxAlt - minAlt
+                            if (elevationGain > 0) {
+                                append("\nElevation Gain: ${String.format("%.0f", elevationGain)} m")
+                            }
+                        }
+                    }
+                    
+                    binding.locationInfo.text = locationInfo
+                    Log.d("ExerciseAdapter", "Location data displayed: ${locationPoints.size} points")
+                } else {
+                    binding.locationLayout.visibility = View.GONE
+                    Log.d("ExerciseAdapter", "No location data to display")
+                }
+            } catch (e: Exception) {
+                Log.e("ExerciseAdapter", "Error displaying location data", e)
+                binding.locationLayout.visibility = View.GONE
+            }
+        }
+        
+        private fun handleGpxDownload(exerciseData: HealthDataPoint) {
+            val context = binding.root.context
+            
+            // Check permissions for older Android versions
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) 
+                    != PackageManager.PERMISSION_GRANTED) {
+                    
+                    // Request permission if context is an Activity
+                    if (context is Activity) {
+                        ActivityCompat.requestPermissions(
+                            context,
+                            arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                            REQUEST_WRITE_STORAGE_PERMISSION
+                        )
+                        return
+                    } else {
+                        Toast.makeText(
+                            context, 
+                            "Storage permission required to save GPX file", 
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return
+                    }
+                }
+            }
+            
+            // Create and save GPX file
+            try {
+                val gpxFile = GpxUtils.createGpxFile(context, exerciseData)
+                
+                if (gpxFile != null) {
+                    val message = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        "GPX file saved: ${gpxFile.name}"
+                    } else {
+                        "GPX file saved to Downloads: ${gpxFile.name}"
+                    }
+                    
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    Log.i("ExerciseAdapter", "GPX file created: ${gpxFile.absolutePath}")
+                } else {
+                    Toast.makeText(
+                        context, 
+                        "Failed to create GPX file", 
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    Log.w("ExerciseAdapter", "Failed to create GPX file for exercise")
+                }
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context, 
+                    "Error creating GPX file: ${e.message}", 
+                    Toast.LENGTH_SHORT
+                ).show()
+                Log.e("ExerciseAdapter", "Error creating GPX file", e)
+            }
+        }
+        
         private fun getExerciseTypeName(exerciseType: DataType.ExerciseType.PredefinedExerciseType?): String {
             return exerciseType?.name ?: "Exercise"
         }
-
+        
+        companion object {
+            private const val REQUEST_WRITE_STORAGE_PERMISSION = 1001
+        }
     }
 }

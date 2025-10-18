@@ -92,6 +92,43 @@
                     android:layout_height="wrap_content"
                     android:text="2.5 km"
                     android:textSize="@dimen/list_text_size" />
+
+                <Button
+                    android:id="@+id/download_gpx_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginLeft="8dp"
+                    android:text="GPX"
+                    android:textSize="10sp"
+                    android:padding="0dp"
+                    android:minHeight="0dp"
+                    android:visibility="gone"
+                    android:background="@android:color/holo_blue_light"
+                    android:textColor="@android:color/white" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/location_layout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="@dimen/card_view_margin"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Location Data:"
+                    android:textSize="@dimen/list_text_size"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="4dp" />
+
+                <TextView
+                    android:id="@+id/location_info"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="GPS Points: 0"
+                    android:textSize="@dimen/list_text_size" />
             </LinearLayout>
 
         </LinearLayout>

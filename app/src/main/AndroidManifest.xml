@@ -9,6 +9,18 @@
     <!-- Standard permissions for health data -->
     <uses-permission android:name="android.permission.INTERNET" />
     
+    <!-- Permission for writing GPX files to Downloads -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    
+    <!-- Health Connect permissions -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
 
 
     <application
@@ -44,6 +56,27 @@
             android:screenOrientation="portrait" />
         <activity android:name=".activity.UpdateFoodActivity"
             android:screenOrientation="portrait" />
+        <activity 
+            android:name=".activity.HealthConnectActivity"
+            android:screenOrientation="portrait" 
+            android:exported="true">
+            <!-- Intent filter to handle Health Connect permission requests -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        
+        <!-- Declare Health Connect integration -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".activity.HealthConnectActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>

@@ -28,7 +28,9 @@ import com.samsung.android.sdk.health.data.permission.Permission
 import com.samsung.android.sdk.health.data.request.DataTypes
 import kotlinx.coroutines.launch
 
-class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    private lateinit var healthMainViewModel: HealthMainViewModel
+class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
+    
+    private lateinit var healthMainViewModel: HealthMainViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,6 +54,7 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
                 cvHeartRate.setOnClickListener(this@HealthMainActivity)
                 cvSleep.setOnClickListener(this@HealthMainActivity)
                 cvExercise.setOnClickListener(this@HealthMainActivity)
+                cvHealthConnect.setOnClickListener(this@HealthMainActivity)
                 versionValue.text = SdkVersion.getVersionName()
             }
 
@@ -127,17 +130,22 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {    privat
                     Permission.of(DataTypes.SKIN_TEMPERATURE, AccessType.READ)
                 )
                 healthMainViewModel.checkForPermission(this, permSet, AppConstants.SLEEP_ACTIVITY)
-            }
-
-            R.id.cv_exercise -> {
+            }            R.id.cv_exercise -> {
                 val permSet = mutableSetOf(
-                    Permission.of(DataTypes.EXERCISE, AccessType.READ)
+                    Permission.of(DataTypes.EXERCISE, AccessType.READ),
+                    Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
                 )
                 healthMainViewModel.checkForPermission(
                     this,
                     permSet,
                     AppConstants.EXERCISE_ACTIVITY
                 )
+            }
+
+            R.id.cv_health_connect -> {
+                // Launch Health Connect activity directly
+                val intent = Intent(this, HealthConnectActivity::class.java)
+                startActivity(intent)
             }
         }
     }
