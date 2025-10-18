@@ -22,16 +22,29 @@ import com.syncingship.app.utils.SwipeDetector.SwipeTypeEnum
 import com.syncingship.app.utils.resolveException
 import com.syncingship.app.utils.showDatePickerDialogueBox
 import com.syncingship.app.utils.showToast
+import com.syncingship.app.utils.ExerciseChangeDetector
+import com.syncingship.app.utils.SyncPreferences
 import com.syncingship.app.viewmodel.HealthViewModelFactory
 import com.syncingship.app.viewmodel.ExerciseViewModel
+import com.syncingship.app.viewmodel.UploadQueueViewModel
+import com.syncingship.app.workers.SyncWorker
+import com.samsung.android.sdk.health.data.HealthDataService
 import kotlinx.coroutines.launch
+import android.util.Log
 
 class ExerciseActivity : AppCompatActivity() {
 
     private lateinit var binding: ExerciseBinding
     private lateinit var exerciseAdapter: ExerciseAdapter
     private lateinit var exerciseViewModel: ExerciseViewModel
+    private lateinit var uploadQueueViewModel: UploadQueueViewModel
+    private lateinit var changeDetector: ExerciseChangeDetector
+    private lateinit var syncPreferences: SyncPreferences
     private var startDate = currentDate
+    
+    companion object {
+        private const val TAG = "ExerciseActivity"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +52,16 @@ class ExerciseActivity : AppCompatActivity() {
         exerciseViewModel = ViewModelProvider(
             this, HealthViewModelFactory(this)
         )[ExerciseViewModel::class.java]
+        
+        // Initialize upload queue ViewModel
+        uploadQueueViewModel = UploadQueueViewModel(this)
+        
+        // Initialize sync preferences
+        syncPreferences = SyncPreferences(this)
+        
+        // Initialize change detector with HealthDataStore
+        val healthDataStore = HealthDataService.getStore(this)
+        changeDetector = ExerciseChangeDetector(this, healthDataStore)
 
         exerciseAdapter = ExerciseAdapter()
 
@@ -53,6 +76,7 @@ class ExerciseActivity : AppCompatActivity() {
         initializeOnClickListeners()
         setSwipeDetector()
         setExerciseDataObservers()
+        setupBackgroundSync()
     }
 
     private fun initializeOnClickListeners() {
@@ -121,6 +145,55 @@ class ExerciseActivity : AppCompatActivity() {
             binding.moveNextDate.setColorFilter(getColor(R.color.silver))
         }
         exerciseViewModel.readExerciseData(startDate)
+        
+        // Detect new exercises when activity resumes
+        detectNewExercises()
+    }
+    
+    /**
+     * Setup background sync functionality
+     */
+    private fun setupBackgroundSync() {
+        // Enable auto-sync by default (can be toggled in settings later)
+        if (!syncPreferences.isAutoSyncEnabled) {
+            syncPreferences.isAutoSyncEnabled = true
+            Log.d(TAG, "Auto-sync enabled by default")
+        }
+        
+        // Schedule periodic background sync
+        SyncWorker.schedule(this)
+        Log.d(TAG, "Background sync scheduled")
+        
+        // Observe pending upload count
+        uploadQueueViewModel.pendingCount.observe(this) { count ->
+            Log.d(TAG, "Pending uploads: $count")
+            // TODO: Update UI to show pending count badge
+        }
+    }
+    
+    /**
+     * Detect new exercises using ChangeReadable interface and queue them for upload
+     */
+    private fun detectNewExercises() {
+        lifecycleScope.launch {
+            try {
+                Log.d(TAG, "Detecting new exercises...")
+                val newCount = changeDetector.detectAndQueueNewExercises()
+                
+                if (newCount > 0) {
+                    Log.d(TAG, "Queued $newCount new exercise(s) for upload")
+                    showToast(this@ExerciseActivity, "Queued $newCount new exercise(s) for background upload")
+                    
+                    // Trigger immediate sync for new exercises
+                    SyncWorker.scheduleImmediately(this@ExerciseActivity)
+                } else {
+                    Log.d(TAG, "No new exercises to queue")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error detecting new exercises", e)
+                // Don't show error to user - this is a background operation
+            }
+        }
     }
 
     override fun onStop() {
