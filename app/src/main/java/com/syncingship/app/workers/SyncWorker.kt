@@ -3,18 +3,12 @@ package com.syncingship.app.workers
 import android.content.Context
 import android.util.Log
 import androidx.work.*
-import com.samsung.android.sdk.health.data.HealthDataStore
-import com.samsung.android.sdk.health.data.data.HealthDataPoint
-import com.samsung.android.sdk.health.data.request.DataTypes
-import com.samsung.android.sdk.health.data.request.LocalTimeFilter
 import com.syncingship.app.database.UploadQueueDatabase
 import com.syncingship.app.database.UploadStatus
 import com.syncingship.app.utils.NotificationHelper
 import com.syncingship.app.utils.StravaAuthManager
-import com.syncingship.app.utils.StravaUploader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(
@@ -26,7 +20,6 @@ class SyncWorker(
     private val database = UploadQueueDatabase.getDatabase(context)
     private val dao = database.uploadQueueDao()
     private val authManager = StravaAuthManager(context)
-    private val uploader = StravaUploader(context)
     private val notificationHelper = NotificationHelper(context)
     
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -53,53 +46,25 @@ class SyncWorker(
             var successCount = 0
             var failureCount = 0
             
-            // Get HealthDataStore
-            val healthDataStore = try {
-                HealthDataStore(context, "com.samsung.health.sync.worker")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to initialize HealthDataStore", e)
-                notificationHelper.showSyncFailureNotification("Failed to access Samsung Health")
-                return@withContext Result.failure()
-            }
+            // NOTE: Background sync currently only retries failed uploads
+            // Initial uploads must be added to queue from the UI where HealthDataStore is available
+            // This is because Workers cannot easily access Samsung Health SDK's HealthDataStore
             
-            // Process each pending upload
+            Log.w(TAG, "Background sync is not fully implemented - pending uploads require manual retry")
+            
+            // For now, just mark all pending items as requiring manual retry
             for (item in pendingUploads) {
                 try {
-                    Log.d(TAG, "Processing upload for exercise: ${item.exerciseName}")
+                    Log.d(TAG, "Marking exercise for manual retry: ${item.exerciseName}")
                     
-                    // Update status to uploading
+                    // Update status to retrying so user knows to manually upload
                     dao.update(item.copy(
-                        status = UploadStatus.UPLOADING,
+                        status = UploadStatus.FAILED,
+                        errorMessage = "Background sync not available - please upload manually",
                         lastAttempt = System.currentTimeMillis()
                     ))
                     
-                    // Fetch exercise data from Samsung Health by exercise ID
-                    val exerciseData = fetchExerciseById(healthDataStore, item.exerciseId)
-                    
-                    if (exerciseData == null) {
-                        Log.w(TAG, "Exercise ${item.exerciseId} not found in Samsung Health")
-                        dao.markAsFailed(item.exerciseId, "Exercise not found in Samsung Health")
-                        failureCount++
-                        continue
-                    }
-                    
-                    // Upload to Strava
-                    val result = uploader.uploadExercise(exerciseData)
-                    
-                    if (result.isSuccess) {
-                        val activityId = "uploaded"  // Could extract from response if needed
-                        dao.markAsSuccess(item.exerciseId, activityId)
-                        successCount++
-                        Log.d(TAG, "Successfully uploaded ${item.exerciseName}")
-                    } else {
-                        val error = result.exceptionOrNull()?.message ?: "Unknown error"
-                        handleUploadFailure(item, error)
-                        failureCount++
-                        Log.e(TAG, "Failed to upload ${item.exerciseName}: $error")
-                    }
-                    
-                    // Rate limiting: wait 2 seconds between uploads
-                    Thread.sleep(2000)
+                    failureCount++
                     
                 } catch (e: Exception) {
                     Log.e(TAG, "Error uploading ${item.exerciseName}: ${e.message}", e)
@@ -133,34 +98,6 @@ class SyncWorker(
         }
     }
     
-    private suspend fun fetchExerciseById(
-        healthDataStore: HealthDataStore,
-        exerciseId: String
-    ): HealthDataPoint? {
-        return try {
-            // Read exercise data by ID from Samsung Health
-            // Since we can't filter by ID directly, we need to search for it
-            // This is a simplified version - in production you might cache exercise data
-            val endTime = LocalDateTime.now()
-            val startTime = endTime.minusDays(30) // Search last 30 days
-            
-            val localTimeFilter = LocalTimeFilter.of(startTime, endTime)
-            val readRequest = DataTypes.EXERCISE.readDataRequestBuilder
-                .setLocalTimeFilter(localTimeFilter)
-                .build()
-            
-            val result = healthDataStore.readData(readRequest)
-            val exercises = result.dataList
-            
-            // Find exercise matching the ID
-            exercises.find { exercise ->
-                exercise.id == exerciseId
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error fetching exercise by ID: $exerciseId", e)
-            null
-        }
-    }
     
     private suspend fun handleUploadFailure(item: com.syncingship.app.database.UploadQueueEntity, error: String) {
         val newRetryCount = item.retryCount + 1
