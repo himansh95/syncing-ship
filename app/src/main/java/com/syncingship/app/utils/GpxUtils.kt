@@ -278,7 +278,10 @@ object GpxUtils {
         
         // Track points - compact format without extra indentation
         locationPoints.forEach { point ->
-            sb.append("<trkpt lat=\"${point.latitude}\" lon=\"${point.longitude}\">\n")
+            // Format coordinates to 7 decimal places (matching Samsung Health)
+            val lat = String.format("%.7f", point.latitude)
+            val lon = String.format("%.7f", point.longitude)
+            sb.append("<trkpt lat=\"$lat\" lon=\"$lon\">\n")
             
             // Elevation if available
             point.altitude?.let { alt ->
