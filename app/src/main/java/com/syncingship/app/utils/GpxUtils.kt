@@ -53,6 +53,10 @@ object GpxUtils {
             if (sessions is List<*>) {
                 sessions.forEachIndexed { sessionIndex, session ->
                     session?.let { sessionObj ->
+                        // First, extract exercise log data (heart rate and speed)
+                        val logDataMap = extractExerciseLogData(sessionObj)
+                        Log.d("GpxUtils", "Extracted ${logDataMap.size} exercise log samples")
+                        
                         try {
                             val getRouteMethod = sessionObj.javaClass.getMethod("getRoute")
                             val route = getRouteMethod.invoke(sessionObj)
@@ -93,6 +97,19 @@ object GpxUtils {
                                                 } catch (e: Exception) {
                                                 }
                                                 
+                                                // getAccuracy() returns Float (nullable) - GPS accuracy in meters
+                                                var accuracy: Float? = null
+                                                try {
+                                                    val getAccuracyMethod = locationObj.javaClass.getMethod("getAccuracy")
+                                                    val accResult = getAccuracyMethod.invoke(locationObj)
+                                                    accuracy = when (accResult) {
+                                                        is Float -> accResult
+                                                        is Double -> accResult.toFloat()
+                                                        else -> null
+                                                    }
+                                                } catch (e: Exception) {
+                                                }
+                                                
                                                 // getTimestamp() returns Instant
                                                 var timestamp: Long? = null
                                                 try {
@@ -107,8 +124,22 @@ object GpxUtils {
                                                     Log.d("GpxUtils", "No timestamp: ${e.message}")
                                                 }
                                                 
-                                                if (latitude != null && longitude != null) {
-                                                    locationPoints.add(LocationPoint(latitude, longitude, altitude, timestamp))
+                                                // Match heart rate from the exercise logs using timestamp
+                                                var heartRate: Int? = null
+                                                if (timestamp != null) {
+                                                    val logData = findClosestLogData(timestamp, logDataMap)
+                                                    heartRate = logData?.heartRate
+                                                }
+                                                
+                                                // Filter out points with poor GPS accuracy (> 50 meters)
+                                                // This prevents speed spikes from GPS jumps
+                                                val MAX_ACCURACY_METERS = 50f
+                                                val isAccurate = accuracy == null || accuracy <= MAX_ACCURACY_METERS
+                                                
+                                                if (latitude != null && longitude != null && isAccurate) {
+                                                    locationPoints.add(LocationPoint(latitude, longitude, altitude, timestamp, heartRate))
+                                                } else if (!isAccurate) {
+                                                    Log.d("GpxUtils", "Skipping point with poor accuracy: ${accuracy}m")
                                                 }
                                             } catch (e: Exception) {
                                                 Log.e("GpxUtils", "Error extracting location point", e)
@@ -148,6 +179,9 @@ object GpxUtils {
             val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
             val exerciseTypeName = exerciseType?.name ?: "Exercise"
             
+            // Extract exercise metadata from sessions
+            val exerciseMetadata = extractExerciseMetadata(exerciseData)
+            
             // Create filename with timestamp
             val startTime = exerciseData.startTime.toEpochMilli()
             val dateFormat = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault())
@@ -155,7 +189,7 @@ object GpxUtils {
             val baseFilename = "${exerciseTypeName}_${timestamp}"
             
             // Build GPX content
-            val gpxContent = buildGpxContent(locationPoints, exerciseTypeName, startTime)
+            val gpxContent = buildGpxContent(locationPoints, exerciseTypeName, startTime, exerciseMetadata)
             
             // For Android 10+ (API 29+), use MediaStore to save to Downloads/SyncingShip
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -217,46 +251,72 @@ object GpxUtils {
         }
     }
     
-    private fun buildGpxContent(locationPoints: List<LocationPoint>, name: String, startTime: Long): String {
+    private fun buildGpxContent(
+        locationPoints: List<LocationPoint>, 
+        name: String, 
+        startTime: Long,
+        metadata: ExerciseMetadata?
+    ): String {
         val sb = StringBuilder()
         
-        // GPX header
+        // GPX header - matching Samsung Health format
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        sb.append("<gpx version=\"1.1\" creator=\"Syncing Ship\"\n")
-        sb.append("  xmlns=\"http://www.topografix.com/GPX/1/1\"\n")
-        sb.append("  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n")
-        sb.append("  xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd\">\n")
+        sb.append("<gpx xmlns=\"http://www.topografix.com/GPX/1/1\" ")
+        sb.append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ")
+        sb.append("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\" ")
+        sb.append("version=\"1.1\" creator=\"Syncing Ship\" ")
+        sb.append("xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd ")
+        sb.append("http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd\">\n")
         
-        // Metadata
-        sb.append("  <metadata>\n")
-        sb.append("    <name>$name</name>\n")
-        sb.append("    <time>${formatTimestamp(startTime)}</time>\n")
-        sb.append("  </metadata>\n")
+        // Metadata - matching sample format (uses metadate, not metadata)
+        sb.append("<metadate>${formatTimestamp(startTime)}</metadate>\n")
         
         // Track
-        sb.append("  <trk>\n")
-        sb.append("    <name>$name</name>\n")
-        sb.append("    <trkseg>\n")
+        sb.append("<trk>\n")
+        sb.append("<name>$name</name>\n")
+        sb.append("<trkseg>\n")
         
-        // Track points
+        // Track points - compact format without extra indentation
         locationPoints.forEach { point ->
-            sb.append("      <trkpt lat=\"${point.latitude}\" lon=\"${point.longitude}\">\n")
+            sb.append("<trkpt lat=\"${point.latitude}\" lon=\"${point.longitude}\">\n")
             
             // Elevation if available
             point.altitude?.let { alt ->
-                sb.append("        <ele>$alt</ele>\n")
+                sb.append("<ele>$alt</ele>\n")
             }
             
             // Timestamp if available
             point.timestamp?.let { ts ->
-                sb.append("        <time>${formatTimestamp(ts)}</time>\n")
+                sb.append("<time>${formatTimestamp(ts)}</time>\n")
             }
             
-            sb.append("      </trkpt>\n")
+            // Heart rate extension if available (matching Samsung Health format)
+            point.heartRate?.let { hr ->
+                sb.append("<extensions>\n")
+                sb.append("<gpxtpx:TrackPointExtension>\n")
+                sb.append("<gpxtpx:hr>$hr</gpxtpx:hr>\n")
+                sb.append("</gpxtpx:TrackPointExtension>\n")
+                sb.append("</extensions>\n")
+            }
+            
+            sb.append("</trkpt>\n")
         }
         
-        sb.append("    </trkseg>\n")
-        sb.append("  </trk>\n")
+        sb.append("</trkseg>\n")
+        sb.append("</trk>\n")
+        
+        // Exercise info section - matching Samsung Health format
+        metadata?.let { meta ->
+            sb.append("<exerciseinfo>\n")
+            meta.exerciseTypeCode?.let { sb.append("<exercisetype>$it</exercisetype>\n") }
+            meta.distance?.let { sb.append("<distance>$it</distance>\n") }
+            meta.elevationGain?.let { sb.append("<elevationgain>$it</elevationgain>\n") }
+            meta.avgGradient?.let { sb.append("<avggradient>$it</avggradient>\n") }
+            meta.duration?.let { sb.append("<duration>$it</duration>\n") }
+            meta.avgSpeed?.let { sb.append("<avgspeed>$it</avgspeed>\n") }
+            sb.append("</exerciseinfo>\n")
+        }
+        
         sb.append("</gpx>")
         
         return sb.toString()
@@ -300,10 +360,236 @@ object GpxUtils {
         return filename
     }
     
+    private data class ExerciseLogData(
+        val heartRate: Int? = null
+    )
+    
+    private fun extractExerciseLogData(session: Any): Map<Long, ExerciseLogData> {
+        val logDataMap = mutableMapOf<Long, ExerciseLogData>()
+        
+        try {
+            val getLogMethod = session.javaClass.getMethod("getLog")
+            val logs = getLogMethod.invoke(session)
+            
+            if (logs is List<*>) {
+                logs.forEach { log ->
+                    log?.let { logObj ->
+                        try {
+                            // Get timestamp
+                            val getTimestampMethod = logObj.javaClass.getMethod("getTimestamp")
+                            val tsResult = getTimestampMethod.invoke(logObj)
+                            val timestamp = if (tsResult is java.time.Instant) {
+                                tsResult.toEpochMilli()
+                            } else {
+                                null
+                            }
+                            
+                            // Get heart rate
+                            var heartRate: Int? = null
+                            try {
+                                val getHeartRateMethod = logObj.javaClass.getMethod("getHeartRate")
+                                val hrResult = getHeartRateMethod.invoke(logObj)
+                                heartRate = when (hrResult) {
+                                    is Float -> hrResult.toInt()
+                                    is Int -> hrResult
+                                    else -> null
+                                }
+                            } catch (e: Exception) {
+                                // Heart rate not available
+                            }
+                            
+                            if (timestamp != null && heartRate != null) {
+                                logDataMap[timestamp] = ExerciseLogData(heartRate)
+                            }
+                        } catch (e: Exception) {
+                            Log.d("GpxUtils", "Error extracting data from log: ${e.message}")
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.d("GpxUtils", "Error getting exercise logs: ${e.message}")
+        }
+        
+        return logDataMap
+    }
+    
+    private fun findClosestLogData(timestamp: Long, logDataMap: Map<Long, ExerciseLogData>): ExerciseLogData? {
+        if (logDataMap.isEmpty()) return null
+        
+        // Find the log sample with the closest timestamp (within 5 seconds)
+        val maxDiff = 5000L // 5 seconds
+        var closestTimestamp: Long? = null
+        var minDiff = Long.MAX_VALUE
+        
+        logDataMap.keys.forEach { logTimestamp ->
+            val diff = kotlin.math.abs(timestamp - logTimestamp)
+            if (diff < minDiff) {
+                minDiff = diff
+                closestTimestamp = logTimestamp
+            }
+        }
+        
+        return if (closestTimestamp != null && minDiff <= maxDiff) {
+            logDataMap[closestTimestamp]
+        } else {
+            null
+        }
+    }
+    
     data class LocationPoint(
         val latitude: Double,
         val longitude: Double,
         val altitude: Double? = null,
-        val timestamp: Long? = null
+        val timestamp: Long? = null,
+        val heartRate: Int? = null
     )
+    
+    data class ExerciseMetadata(
+        val exerciseTypeCode: Int? = null,
+        val distance: Double? = null,         // in meters
+        val elevationGain: Double? = null,    // in meters
+        val avgGradient: Double? = null,      // in percentage
+        val duration: Long? = null,           // in milliseconds
+        val avgSpeed: Double? = null          // in m/s
+    )
+    
+    private fun extractExerciseMetadata(exerciseData: HealthDataPoint): ExerciseMetadata? {
+        try {
+            Log.d("GpxUtils", "=== Extracting exercise metadata ===")
+            
+            val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
+            
+            // Try to get the exercise type code - it's typically stored as an ordinal or similar
+            var exerciseTypeCode: Int? = null
+            if (exerciseType != null) {
+                try {
+                    // For enums, ordinal() gives a numeric value
+                    val ordinalMethod = exerciseType.javaClass.getMethod("ordinal")
+                    exerciseTypeCode = ordinalMethod.invoke(exerciseType) as? Int
+                    Log.d("GpxUtils", "Exercise type code: $exerciseTypeCode")
+                } catch (e: Exception) {
+                    Log.d("GpxUtils", "Could not get exercise type code: ${e.message}")
+                }
+            }
+            
+            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
+            if (sessions is List<*> && sessions.isNotEmpty()) {
+                val session = sessions[0] ?: return null
+                
+                var distance: Double? = null
+                var duration: Long? = null
+                var elevationGain: Double? = null
+                var avgSpeed: Double? = null
+                
+                try {
+                    // getDistance() returns Distance object
+                    val getDistanceMethod = session.javaClass.getMethod("getDistance")
+                    val distanceObj = getDistanceMethod.invoke(session)
+                    if (distanceObj != null) {
+                        // Distance.inMeters returns double
+                        val inMetersMethod = distanceObj.javaClass.getMethod("inMeters")
+                        val distanceValue = inMetersMethod.invoke(distanceObj)
+                        distance = when (distanceValue) {
+                            is Double -> distanceValue
+                            is Float -> distanceValue.toDouble()
+                            else -> null
+                        }
+                        Log.d("GpxUtils", "Distance: $distance meters")
+                    }
+                } catch (e: Exception) {
+                    Log.d("GpxUtils", "Error getting distance: ${e.message}")
+                }
+                
+                try {
+                    // getDuration() returns Duration object
+                    val getDurationMethod = session.javaClass.getMethod("getDuration")
+                    val durationObj = getDurationMethod.invoke(session)
+                    if (durationObj != null) {
+                        // Duration.toMillis() returns long
+                        val toMillisMethod = durationObj.javaClass.getMethod("toMillis")
+                        val durationValue = toMillisMethod.invoke(durationObj)
+                        duration = when (durationValue) {
+                            is Long -> durationValue
+                            is Int -> durationValue.toLong()
+                            else -> null
+                        }
+                        Log.d("GpxUtils", "Duration: $duration ms")
+                    }
+                } catch (e: Exception) {
+                    Log.d("GpxUtils", "Error getting duration: ${e.message}")
+                }
+                
+                try {
+                    // getElevation() returns Elevation object
+                    val getElevationMethod = session.javaClass.getMethod("getElevation")
+                    val elevationObj = getElevationMethod.invoke(session)
+                    if (elevationObj != null) {
+                        // Elevation.getGain() returns Length
+                        val getGainMethod = elevationObj.javaClass.getMethod("getGain")
+                        val gainObj = getGainMethod.invoke(elevationObj)
+                        if (gainObj != null) {
+                            // Length.inMeters returns double
+                            val inMetersMethod = gainObj.javaClass.getMethod("inMeters")
+                            val gainValue = inMetersMethod.invoke(gainObj)
+                            elevationGain = when (gainValue) {
+                                is Double -> gainValue
+                                is Float -> gainValue.toDouble()
+                                else -> null
+                            }
+                            Log.d("GpxUtils", "Elevation gain: $elevationGain meters")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d("GpxUtils", "Error getting elevation: ${e.message}")
+                }
+                
+                try {
+                    // getSpeed() returns Speed object
+                    val getSpeedMethod = session.javaClass.getMethod("getSpeed")
+                    val speedObj = getSpeedMethod.invoke(session)
+                    if (speedObj != null) {
+                        // Speed.getAvg() returns Velocity
+                        val getAvgMethod = speedObj.javaClass.getMethod("getAvg")
+                        val avgVelocityObj = getAvgMethod.invoke(speedObj)
+                        if (avgVelocityObj != null) {
+                            // Velocity.inMetersPerSecond returns double
+                            val inMetersPerSecondMethod = avgVelocityObj.javaClass.getMethod("inMetersPerSecond")
+                            val speedValue = inMetersPerSecondMethod.invoke(avgVelocityObj)
+                            avgSpeed = when (speedValue) {
+                                is Double -> speedValue
+                                is Float -> speedValue.toDouble()
+                                else -> null
+                            }
+                            Log.d("GpxUtils", "Avg speed: $avgSpeed m/s")
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.d("GpxUtils", "Error getting speed: ${e.message}")
+                }
+                
+                // Calculate average gradient if we have distance and elevation gain
+                val avgGradient = if (distance != null && elevationGain != null && distance > 0) {
+                    (elevationGain / distance) * 100.0
+                } else {
+                    null
+                }
+                
+                Log.d("GpxUtils", "Avg gradient: $avgGradient%")
+                
+                return ExerciseMetadata(
+                    exerciseTypeCode = exerciseTypeCode,
+                    distance = distance,
+                    elevationGain = elevationGain,
+                    avgGradient = avgGradient,
+                    duration = duration,
+                    avgSpeed = avgSpeed
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("GpxUtils", "Error extracting exercise metadata", e)
+        }
+        
+        return null
+    }
 }
