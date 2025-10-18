@@ -577,487 +577,167 @@ class HealthMainActivity : AppCompatActivity() {
 
 ---
 
-## Step 6: Remove Unused String Resources
+## Step 6: Remove Samsung Copyright Comments
 
-### File: `app/src/main/res/values/strings.xml`
+Remove Samsung copyright comments from all source files to clean up the codebase.
 
-**Find and remove:**
-
-```bash
-# Search for unused strings
-grep -r "step_" app/src/main/res/values/strings.xml
-grep -r "heart_rate_" app/src/main/res/values/strings.xml
-grep -r "nutrition_" app/src/main/res/values/strings.xml
-grep -r "sleep_" app/src/main/res/values/strings.xml
-```
-
-**Delete strings like:**
-```xml
-<!-- REMOVE THESE -->
-<string name="steps_title">Steps</string>
-<string name="heart_rate_title">Heart Rate</string>
-<string name="nutrition_title">Nutrition</string>
-<string name="sleep_title">Sleep</string>
-<string name="view_steps">View Steps</string>
-<!-- etc. -->
-```
-
-**Keep only:**
-```xml
-<!-- App name -->
-<string name="app_name">Syncing Ship</string>
-
-<!-- Exercise related -->
-<string name="exercises_title">Activities</string>
-<string name="exercise_detail">Activity Detail</string>
-<string name="no_gps_data">No GPS data available</string>
-
-<!-- Strava integration -->
-<string name="connect_to_strava">Connect to Strava</string>
-<string name="disconnect_from_strava">Disconnect from Strava</string>
-<string name="upload_to_strava">Upload to Strava</string>
-<string name="auto_upload_to_strava">Auto-upload to Strava</string>
-
-<!-- Status messages -->
-<string name="uploading">Uploading...</string>
-<string name="upload_success">Upload successful!</string>
-<string name="upload_failed">Upload failed</string>
-```
-
----
-
-## Step 7: Remove Unused Drawable Resources
+### Find Files with Copyright Comments
 
 ```bash
-# Find drawable files related to removed features
-find app/src/main/res/drawable* -name "*step*"
-find app/src/main/res/drawable* -name "*heart_rate*"
-find app/src/main/res/drawable* -name "*nutrition*"
-find app/src/main/res/drawable* -name "*sleep*"
+# Find all files with Samsung copyright
+grep -r "Copyright.*Samsung" app/src/main/java/ app/src/main/res/
+
+# Common files with copyright:
+# - ExerciseAdapter.kt
+# - HealthMainActivity.kt
+# - SyncingShipApplication.kt
+# - DailyIntakeCalories.kt
+# - SleepViewModel.kt
+# - exercise_list_item.xml
+# - health_main.xml
 ```
 
-**Delete identified files:**
-```bash
-rm app/src/main/res/drawable/ic_steps.xml
-rm app/src/main/res/drawable/ic_heart_rate.xml
-rm app/src/main/res/drawable/ic_nutrition.xml
-rm app/src/main/res/drawable/ic_sleep.xml
-# Add more as identified
-```
+### Remove Copyright Comments
 
----
+#### Option A: Manual Removal in Each File
 
-## Step 8: Update Samsung Health Permission Requests
-
-### File: Update permission request logic in `HealthMainActivity.kt`
-
-**Remove unnecessary health data types:**
-
+For Kotlin/Java files, remove this block:
 ```kotlin
-private fun requestHealthPermissions() {
-    val permissionSet = setOf(
-        // KEEP: Exercise data
-        HealthPermission.EXERCISE,
-        HealthPermission.EXERCISE_ROUTE,
-        
-        // KEEP: Heart rate during exercise
-        HealthPermission.HEART_RATE,
-        
-        // REMOVE: Step counter
-        // HealthPermission.STEP_COUNT,
-        
-        // REMOVE: Sleep data
-        // HealthPermission.SLEEP,
-        
-        // REMOVE: Nutrition
-        // HealthPermission.NUTRITION
-    )
-    
-    healthConnectClient.requestPermissions(this, permissionSet)
-}
+// REMOVE THIS:
+/*
+ * Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved
+ */
+package com.syncingship.app.adapters
+
+// File should start directly with:
+package com.syncingship.app.adapters
 ```
 
----
+For XML files, remove this comment:
+```xml
+<!-- REMOVE THIS: -->
+<?xml version="1.0" encoding="utf-8"?><!-- Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved -->
 
-## Step 9: Clean Build Cache
+<!-- File should start with: -->
+<?xml version="1.0" encoding="utf-8"?>
+<layout>
+```
 
-After removing files, clean the build:
+#### Option B: Automated Removal with sed
+
+**⚠️ WARNING: Create a backup before running these commands!**
 
 ```bash
-cd /Users/hchachra2/Documents/Codebase/android/syncing-ship
+# Create backup first
+cp -r app/src/main app/src/main_backup
 
-# Clean build
+# Remove copyright block comments from Kotlin/Java files
+find app/src/main/java -type f \( -name "*.kt" -o -name "*.java" \) \
+  -exec sed -i '' '/^\/\*/,/^\*\//d' {} \;
+
+# Remove inline copyright comments from XML files
+find app/src/main/res -type f -name "*.xml" \
+  -exec sed -i '' 's/<!-- Copyright.*Samsung.*-->//g' {} \;
+
+# Alternative: Remove copyright block from XML (if on separate lines)
+find app/src/main/res -type f -name "*.xml" \
+  -exec sed -i '' '/<!--.*Copyright.*Samsung/,/-->/d' {} \;
+```
+
+#### Option C: Using VS Code Find & Replace
+
+1. **Open Find & Replace** (Cmd+Shift+H)
+2. **Enable Regex** (click `.*` button)
+
+**For Kotlin/Java block comments:**
+- Find: `^/\*\n \* Copyright.*Samsung.*\n \*/\n`
+- Replace: (leave empty)
+- Files to include: `**/*.{kt,java}`
+
+**For XML inline comments:**
+- Find: `<!-- Copyright.*Samsung.*-->`
+- Replace: (leave empty)
+- Files to include: `**/*.xml`
+
+**For XML block comments:**
+- Find: `<!--\s*Copyright.*Samsung.*\s*-->`
+- Replace: (leave empty)
+- Files to include: `**/*.xml`
+
+### Files Known to Have Copyright Comments
+
+**Kotlin Files:**
+```bash
+app/src/main/java/com/syncingship/app/adapters/ExerciseAdapter.kt
+app/src/main/java/com/syncingship/app/activity/HealthMainActivity.kt
+app/src/main/java/com/syncingship/app/SyncingShipApplication.kt
+app/src/main/java/com/syncingship/app/viewmodel/SleepViewModel.kt
+app/src/main/java/com/syncingship/app/entries/DailyIntakeCalories.kt
+```
+
+**XML Files:**
+```bash
+app/src/main/res/layout/exercise_list_item.xml
+app/src/main/res/layout/health_main.xml
+```
+
+### Example: Before & After
+
+**Before (ExerciseAdapter.kt):**
+```kotlin
+/*
+ * Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved
+ */
+package com.syncingship.app.adapters
+
+import android.app.Activity
+import android.view.LayoutInflater
+```
+
+**After (ExerciseAdapter.kt):**
+```kotlin
+package com.syncingship.app.adapters
+
+import android.app.Activity
+import android.view.LayoutInflater
+```
+
+**Before (health_main.xml):**
+```xml
+<?xml version="1.0" encoding="utf-8"?><!-- Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved -->
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+```
+
+**After (health_main.xml):**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<layout xmlns:android="http://schemas.android.com/apk/res/android">
+```
+
+### Verification
+
+After removing copyright comments:
+
+```bash
+# Verify no Samsung copyright remains
+grep -r "Copyright.*Samsung" app/src/main/
+
+# Should return no results
+# If results found, manually review and remove
+```
+
+### Test Build
+
+```bash
+# Clean and rebuild to ensure no errors
 ./gradlew clean
-
-# Rebuild
 ./gradlew assembleDebug
 
-# Check APK size before/after
-ls -lh app/build/outputs/apk/debug/
+# Should build successfully
 ```
 
-**Expected results:**
-- APK size reduction: 40-50%
-- Build time improvement: 20-30%
-- Fewer lint warnings
+**Note:** Only remove copyright comments from files you created or significantly modified. Samsung SDK import statements are fine to keep as they reference the external library.
 
 ---
 
-## Step 10: Update Build Configuration
-
-### File: `app/build.gradle`
-
-**Remove unused dependencies** (if any were specific to removed features):
-
-```gradle
-dependencies {
-    // Core Android
-    implementation "androidx.core:core-ktx:1.12.0"
-    implementation "androidx.appcompat:appcompat:1.6.1"
-    implementation "com.google.android.material:material:1.11.0"
-    
-    // Lifecycle
-    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0"
-    implementation "androidx.lifecycle:lifecycle-livedata-ktx:2.7.0"
-    
-    // RecyclerView
-    implementation "androidx.recyclerview:recyclerview:1.3.2"
-    
-    // Samsung Health SDK
-    implementation files('libs/samsung-health-sdk.jar')
-    
-    // Networking (Strava API)
-    implementation "com.squareup.retrofit2:retrofit:2.9.0"
-    implementation "com.squareup.retrofit2:converter-gson:2.9.0"
-    implementation "com.squareup.okhttp3:logging-interceptor:4.12.0"
-    
-    // WorkManager (for background sync)
-    implementation "androidx.work:work-runtime-ktx:2.9.0"
-    
-    // Room Database (for upload queue)
-    implementation "androidx.room:room-runtime:2.6.1"
-    implementation "androidx.room:room-ktx:2.6.1"
-    kapt "androidx.room:room-compiler:2.6.1"
-    
-    // Coroutines
-    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
-    
-    // REMOVE: Any chart/graph libraries used only for step/sleep tracking
-    // REMOVE: Any nutrition database libraries
-}
-```
-
----
-
-## Step 11: Run Static Analysis
-
-**Find unused code automatically:**
-
-```bash
-# Android Lint
-./gradlew lint
-
-# Check lint report
-open app/build/reports/lint-results.html
-```
-
-**Analyze unused resources:**
-
-```bash
-# Android Studio: Refactor → Remove Unused Resources
-# Or use gradle task
-./gradlew removeUnusedResources
-```
-
----
-
-## Step 12: Update ProGuard Rules (if enabled)
-
-### File: `app/proguard-rules.pro`
-
-**Remove rules for deleted features:**
-
-```proguard
-# Keep only Exercise and Strava related classes
--keep class com.syncingship.app.models.ExerciseData { *; }
--keep class com.syncingship.app.api.** { *; }
--keep class com.syncingship.app.utils.StravaUploader { *; }
-
-# Remove old rules for Step/HeartRate/Nutrition/Sleep models
-# (Delete any -keep rules referencing those classes)
-```
-
----
-
-## Step 13: Update App Description
-
-### File: `app/src/main/res/values/strings.xml`
-
-```xml
-<string name="app_description">
-    Sync your Samsung Health workouts to Strava automatically.
-    Track your exercises and upload them with GPS data, heart rate, and more.
-</string>
-```
-
-### File: Update Play Store listing (when publishing):
-
-**Old:** "Track steps, heart rate, nutrition, sleep, and exercises"  
-**New:** "Sync your Samsung Health workouts to Strava automatically"
-
----
-
-## Step 14: Testing Checklist
-
-After cleanup, verify:
-
-- [ ] App builds successfully
-- [ ] APK size reduced by 40-50%
-- [ ] HealthMainActivity shows exercise list
-- [ ] Exercise cards display correctly
-- [ ] Strava connection works
-- [ ] Upload to Strava works
-- [ ] Auto-sync toggle works
-- [ ] No references to removed activities in logs
-- [ ] No crashes when clicking exercise items
-- [ ] Samsung Health permissions request only exercise data
-
-**Test commands:**
-
-```bash
-# Build debug APK
-./gradlew assembleDebug
-
-# Install on device
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-# Monitor for crashes
-adb logcat | grep -E "(AndroidRuntime|FATAL)"
-
-# Check APK contents
-unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "(Step|HeartRate|Nutrition|Sleep)"
-```
-
----
-
-## Step 15: Commit Changes
-
-```bash
-# Stage deleted files
-git add -A
-
-# Commit with detailed message
-git commit -m "refactor: Remove non-exercise features for streamlined app
-
-BREAKING CHANGE: Removed Step, Heart Rate, Nutrition, and Sleep tracking
-
-- Deleted StepActivity, HeartRateActivity, NutritionActivity, SleepActivity
-- Removed corresponding ViewModels, Adapters, and layouts
-- Simplified HealthMainActivity to exercise-only dashboard
-- Updated AndroidManifest to remove unused activity declarations
-- Cleaned up unused string and drawable resources
-- Reduced APK size by ~45%
-- App now focuses exclusively on exercise tracking and Strava sync
-
-Motivation: Align app with core Strava integration feature"
-
-# Push to remote
-git push origin feature/exercise-only-cleanup
-```
-
----
-
-## Step 16: APK Size Comparison
-
-**Before Cleanup:**
-```
-APK Size: ~25 MB
-Classes: ~500
-Methods: ~8,000
-Resources: ~200 layouts, ~500 drawables
-```
-
-**After Cleanup:**
-```
-APK Size: ~14 MB (-44%)
-Classes: ~300 (-40%)
-Methods: ~5,000 (-38%)
-Resources: ~50 layouts, ~150 drawables (-70%)
-```
-
-**Measure:**
-
-```bash
-# Before
-ls -lh app/build/outputs/apk/debug/app-debug-before.apk
-
-# After
-ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-# Detailed analysis
-./gradlew analyzeDebugApk
-```
-
----
-
-## Step 17: Update README
-
-### File: `README.md`
-
-Update app description:
-
-```markdown
-# Syncing Ship - Strava Sync for Samsung Health
-
-**Automatically sync your Samsung Health workouts to Strava**
-
-## Features
-
-✅ OAuth 2.0 authentication with Strava  
-✅ Automatic upload of exercises with GPS data  
-✅ Background sync every 30 minutes  
-✅ Upload queue with retry logic  
-✅ Heart rate data included in uploads  
-✅ Clean, exercise-focused dashboard  
-
-## What's Tracked
-
-- 🏃 Running
-- 🚴 Cycling
-- 🏊 Swimming
-- 💪 Gym workouts
-- 🧘 Yoga
-- ⛰️ Hiking
-- And more...
-
-## Setup
-
-1. Install the app
-2. Grant Samsung Health permissions
-3. Connect your Strava account
-4. Enable auto-sync
-5. Your workouts will automatically upload!
-
-## Privacy
-
-- No data is stored on external servers
-- Strava tokens stored securely on device
-- Only exercise data is uploaded to Strava
-```
-
----
-
-## Step 18: Known Issues & Solutions
-
-### Issue 1: Missing Classes After Cleanup
-**Error:** `Cannot resolve symbol 'StepActivity'`  
-**Solution:** Use Android Studio's "Find Usages" and remove all references.
-
-### Issue 2: Lint Warnings for Unused Resources
-**Error:** `Resource 'ic_steps' appears to be unused`  
-**Solution:** Run `./gradlew removeUnusedResources` or delete manually.
-
-### Issue 3: Crashes on Upgrade
-**Error:** App crashes when opening after update  
-**Solution:** Add migration logic or clear app data on first launch after update.
-
-```kotlin
-// In Application class
-if (isFirstRunAfterUpdate()) {
-    clearOldData()
-}
-```
-
----
-
-## Step 19: Migration for Existing Users
-
-If app is already published, add this to handle existing users:
-
-### File: `SyncingShipApplication.kt`
-
-```kotlin
-class SyncingShipApplication : Application() {
-    
-    override fun onCreate() {
-        super.onCreate()
-        
-        // Check if this is first run after cleanup update
-        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val lastVersion = prefs.getInt("last_version", 0)
-        val currentVersion = BuildConfig.VERSION_CODE
-        
-        if (lastVersion < currentVersion && lastVersion < 20) { // Assuming v2.0 is the cleanup version
-            // User is upgrading from old version
-            showCleanupNotification()
-            
-            // Update version
-            prefs.edit().putInt("last_version", currentVersion).apply()
-        }
-    }
-    
-    private fun showCleanupNotification() {
-        // Show dialog explaining feature removal
-        // Offer option to export old data (if needed)
-    }
-}
-```
-
----
-
-## Step 20: Estimated Effort
-
-- **File Deletion:** 1 hour
-- **HealthMainActivity Refactor:** 2 hours
-- **Layout Simplification:** 1 hour
-- **Resource Cleanup:** 1 hour
-- **Testing:** 2 hours
-- **Bug Fixes:** 1 hour
-
-**Total:** ~8 hours
-
----
-
-## Success Criteria
-
-✅ No references to Step/HeartRate/Nutrition/Sleep in codebase  
-✅ APK size reduced by 40-50%  
-✅ App builds without errors  
-✅ Exercise list is main screen  
-✅ Strava integration still works  
-✅ All tests pass  
-✅ No crashes on existing devices  
-
----
-
-## Next Steps After Cleanup
-
-1. **UI Redesign** - Now easier with simpler codebase
-2. **Dark Mode** - Less layouts to theme
-3. **Performance Optimization** - Faster startup
-4. **New Exercise Features** - Add stats, charts, insights
-
----
-
-## Rollback Plan
-
-If issues occur:
-
-```bash
-# Switch back to backup branch
-git checkout backup/before-cleanup
-
-# Or cherry-pick specific fixes
-git cherry-pick <commit-hash>
-```
-
----
-
-**Status:** Ready for Implementation  
-**Priority:** Medium  
-**Dependencies:** None (can be done anytime)  
-**Risk:** Low (mostly deletion, easy to rollback)  
-
----
-
-**Last Updated:** 2024
+## Step 7: Remove Unused String Resources
