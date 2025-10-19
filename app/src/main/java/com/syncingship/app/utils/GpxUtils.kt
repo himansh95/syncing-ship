@@ -597,12 +597,150 @@ object GpxUtils {
     }
 
     fun getExerciseName(exerciseData: HealthDataPoint): String {
-        val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
-        val exerciseTypeName = exerciseType?.name ?: "Exercise"
+        val exerciseTypeCode = getExerciseType(exerciseData)
         val startTime = exerciseData.startTime.toEpochMilli()
-        val dateFormat = java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault())
-        val timestamp = dateFormat.format(java.util.Date(startTime))
-        return "$exerciseTypeName - $timestamp"
+        val hour = java.util.Calendar.getInstance().apply { timeInMillis = startTime }.get(java.util.Calendar.HOUR_OF_DAY)
+        
+        // Extract distance and calories for creative naming
+        val distanceMeters = extractDistance(exerciseData)
+        val distanceKm = distanceMeters / 1000f
+        val calories = extractCalories(exerciseData)
+        
+        // Time-of-day prefix
+        val timePrefix = when (hour) {
+            in 5..11 -> "Morning"
+            in 12..17 -> "Afternoon"
+            in 18..21 -> "Evening"
+            else -> "Night"
+        }
+        
+        // Generate creative name based on activity type
+        return when (exerciseTypeCode) {
+            1001, 11007 -> { // Running, Treadmill
+                when {
+                    distanceKm >= 42 -> "Marathon Run 🏆"
+                    distanceKm >= 21 -> "Half Marathon 🎯"
+                    distanceKm >= 10 -> "${String.format("%.0f", distanceKm)}K Run"
+                    distanceKm >= 5 -> "5K Run"
+                    distanceKm >= 1 -> "$timePrefix Jog"
+                    else -> "$timePrefix Run"
+                }
+            }
+            1002 -> { // Walking
+                when {
+                    distanceKm >= 10 -> "Epic ${String.format("%.0f", distanceKm)}K Walk"
+                    distanceKm >= 5 -> "${String.format("%.0f", distanceKm)}K Walk"
+                    else -> "$timePrefix Stroll"
+                }
+            }
+            3001 -> { // Hiking
+                when {
+                    distanceKm >= 15 -> "Epic Hike"
+                    distanceKm >= 10 -> "Long Hike"
+                    else -> "$timePrefix Hike"
+                }
+            }
+            14001, 14002, 15001, 15003 -> { // Cycling variants
+                when {
+                    distanceKm >= 160 -> "Gran Fondo 🚴"  // 100+ miles
+                    distanceKm >= 100 -> "Century Ride 🚴"
+                    distanceKm >= 50 -> "${String.format("%.0f", distanceKm)}K Ride"
+                    distanceKm >= 20 -> "$timePrefix Ride"
+                    else -> "Quick Spin"
+                }
+            }
+            8001 -> { // Swimming
+                when {
+                    distanceKm >= 2 -> "Long Swim"
+                    distanceKm >= 1 -> "${String.format("%.1f", distanceKm)}K Swim"
+                    else -> "$timePrefix Swim"
+                }
+            }
+            10001 -> "$timePrefix Yoga" // Yoga
+            2001 -> { // Strength training
+                when {
+                    calories >= 500 -> "Intense Workout 💪"
+                    calories >= 300 -> "Strength Session"
+                    else -> "$timePrefix Weights"
+                }
+            }
+            13001 -> "$timePrefix Elliptical" // Elliptical
+            6001 -> "$timePrefix Climb" // Rock climbing
+            7001 -> "$timePrefix Row" // Rowing
+            9001 -> "$timePrefix Skate" // Ice skating
+            12001 -> "$timePrefix Ski" // Skiing
+            12002 -> "$timePrefix Snowboard" // Snowboarding
+            16001 -> "$timePrefix Stairs" // Stair climbing
+            else -> "$timePrefix Workout"
+        }
+    }
+    
+    private fun extractDistance(exerciseData: HealthDataPoint): Float {
+        return try {
+            var totalDistance = 0.0
+            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
+            if (sessions is List<*>) {
+                sessions.forEach { session ->
+                    session?.let { sessionObj ->
+                        try {
+                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
+                            val distanceResult = getDistanceMethod.invoke(sessionObj)
+                            val distance = when (distanceResult) {
+                                is Double -> distanceResult
+                                is Float -> distanceResult.toDouble()
+                                is Number -> distanceResult.toDouble()
+                                else -> 0.0
+                            }
+                            totalDistance += distance
+                        } catch (e: Exception) {
+                            // Ignore
+                        }
+                    }
+                }
+            }
+            totalDistance.toFloat()
+        } catch (e: Exception) {
+            0f
+        }
+    }
+    
+    private fun extractDuration(exerciseData: HealthDataPoint): Long {
+        return try {
+            val endTime = exerciseData.endTime?.toEpochMilli() ?: 0
+            val startTime = exerciseData.startTime.toEpochMilli()
+            endTime - startTime
+        } catch (e: Exception) {
+            0L
+        }
+    }
+    
+    private fun extractCalories(exerciseData: HealthDataPoint): Float {
+        return try {
+            var totalCalories = 0.0
+            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
+            if (sessions is List<*>) {
+                sessions.forEach { session ->
+                    session?.let { sessionObj ->
+                        try {
+                            val getCaloriesMethod = sessionObj.javaClass.getMethod("getCalories")
+                            val caloriesResult = getCaloriesMethod.invoke(sessionObj)
+                            val calories = when (caloriesResult) {
+                                is Double -> caloriesResult
+                                is Float -> caloriesResult.toDouble()
+                                is Number -> caloriesResult.toDouble()
+                                else -> 0.0
+                            }
+                            totalCalories += calories
+                        } catch (e: Exception) {
+                            // Ignore
+                        }
+                    }
+                }
+            }
+            totalCalories.toFloat()
+        } catch (e: Exception) {
+            0f
+        }
     }
     
     fun getExerciseType(exerciseData: HealthDataPoint): Int? {
