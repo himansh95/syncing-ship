@@ -605,6 +605,22 @@ object GpxUtils {
         return "$exerciseTypeName - $timestamp"
     }
     
+    fun getExerciseType(exerciseData: HealthDataPoint): Int? {
+        return try {
+            val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
+            if (exerciseType != null) {
+                // Get the ordinal value of the enum
+                val ordinalMethod = exerciseType.javaClass.getMethod("ordinal")
+                ordinalMethod.invoke(exerciseType) as? Int
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.e("GpxUtils", "Error getting exercise type", e)
+            null
+        }
+    }
+    
     fun generateGpxContent(exerciseData: HealthDataPoint): String {
         val locationPoints = getLocationData(exerciseData)
         val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)

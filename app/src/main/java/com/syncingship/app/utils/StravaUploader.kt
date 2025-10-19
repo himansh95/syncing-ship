@@ -35,12 +35,22 @@ class StravaUploader(private val context: Context) {
                     ?: return@withContext Result.failure(Exception("Failed to create GPX file"))
                 
                 try {
-                    // Get access token
+                    // Get access token (will auto-refresh if expired)
                     val accessToken = authManager.getAccessToken()
                         ?: return@withContext Result.failure(Exception("No access token"))
                     
-                    // Get exercise name
+                    // Get exercise name and type
                     val exerciseName = GpxUtils.getExerciseName(exerciseData)
+                    val exerciseTypeCode = try {
+                        val exerciseType = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.EXERCISE_TYPE)
+                        exerciseType?.let {
+                            val ordinalMethod = it.javaClass.getMethod("ordinal")
+                            ordinalMethod.invoke(it) as? Int
+                        }
+                    } catch (e: Exception) {
+                        Log.e("StravaUploader", "Error getting exercise type", e)
+                        null
+                    }
                     
                     // Prepare multipart request
                     val requestFile = gpxFile.asRequestBody("application/gpx+xml".toMediaTypeOrNull())
@@ -49,7 +59,10 @@ class StravaUploader(private val context: Context) {
                     val dataType = "gpx".toRequestBody("text/plain".toMediaTypeOrNull())
                     val name = exerciseName.toRequestBody("text/plain".toMediaTypeOrNull())
                     val description = "Uploaded from Syncing Ship".toRequestBody("text/plain".toMediaTypeOrNull())
-                    val activityType = "workout".toRequestBody("text/plain".toMediaTypeOrNull())
+                    
+                    // Map Samsung Health exercise type to Strava activity type
+                    val stravaActivityType = mapToStravaActivityType(exerciseTypeCode)
+                    val activityType = stravaActivityType.toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Upload to Strava
                     val response = apiService.uploadActivity(
@@ -99,5 +112,32 @@ class StravaUploader(private val context: Context) {
     
     fun isAuthenticated(): Boolean {
         return authManager.isAuthenticated()
+    }
+    
+    /**
+     * Map Samsung Health exercise type to Strava activity type
+     */
+    private fun mapToStravaActivityType(exerciseType: Int?): String {
+        return when (exerciseType) {
+            1001 -> "Run" // Running
+            11007 -> "Run" // Treadmill
+            14001 -> "Ride" // Cycling
+            15003 -> "Ride" // Indoor cycling
+            1002 -> "Walk" // Walking
+            3001 -> "Hike" // Hiking
+            8001 -> "Swim" // Swimming
+            10001 -> "Yoga" // Yoga
+            2001 -> "WeightTraining" // Strength training
+            13001 -> "Elliptical" // Elliptical
+            14002 -> "Ride" // Mountain biking
+            15001 -> "Ride" // Spinning
+            6001 -> "RockClimbing" // Rock climbing
+            7001 -> "Rowing" // Rowing
+            9001 -> "IceSkate" // Ice skating
+            12001 -> "AlpineSki" // Skiing
+            12002 -> "Snowboard" // Snowboarding
+            16001 -> "StairStepper" // Stair climbing
+            else -> "Workout" // Default for unknown types
+        }
     }
 }

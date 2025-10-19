@@ -3,17 +3,50 @@ package com.syncingship.app.utils
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.syncingship.app.BuildConfig
+import com.syncingship.app.api.StravaApiClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class StravaAuthManager(context: Context) {
     private val prefs: SharedPreferences = 
         context.getSharedPreferences("strava_prefs", Context.MODE_PRIVATE)
     
-    fun saveAccessToken(token: String) {
-        prefs.edit().putString("access_token", token).apply()
-        Log.d("StravaAuthManager", "Access token saved")
+    private val apiService = StravaApiClient.apiService
+    
+    companion object {
+        private const val TAG = "StravaAuthManager"
+        // Load credentials from BuildConfig (injected from local.properties)
+        private val CLIENT_ID = BuildConfig.STRAVA_CLIENT_ID
+        private val CLIENT_SECRET = BuildConfig.STRAVA_CLIENT_SECRET
     }
     
-    fun getAccessToken(): String? {
+    fun saveAccessToken(token: String) {
+        prefs.edit().putString("access_token", token).apply()
+        Log.d(TAG, "Access token saved")
+    }
+    
+    /**
+     * Get access token, automatically refreshing if expired
+     */
+    suspend fun getAccessToken(): String? {
+        val currentToken = prefs.getString("access_token", null)
+        
+        // If token is still valid, return it
+        if (isTokenValid()) {
+            return currentToken
+        }
+        
+        // Token expired or about to expire, try to refresh
+        Log.d(TAG, "Access token expired or expiring soon, attempting refresh...")
+        return refreshAccessToken()
+    }
+    
+    /**
+     * Get access token synchronously (for non-suspending contexts)
+     * WARNING: This may return an expired token!
+     */
+    fun getAccessTokenSync(): String? {
         return prefs.getString("access_token", null)
     }
     
@@ -36,15 +69,58 @@ class StravaAuthManager(context: Context) {
     fun isTokenValid(): Boolean {
         val expiresAt = getTokenExpiry()
         val currentTime = System.currentTimeMillis() / 1000
-        return expiresAt > currentTime && getAccessToken() != null
+        // Consider token invalid if it expires in less than 5 minutes
+        val buffer = 300 // 5 minutes buffer
+        return expiresAt > (currentTime + buffer) && getAccessTokenSync() != null
+    }
+    
+    /**
+     * Refresh the access token using the refresh token
+     */
+    private suspend fun refreshAccessToken(): String? = withContext(Dispatchers.IO) {
+        try {
+            val refreshToken = getRefreshToken()
+            if (refreshToken == null) {
+                Log.e(TAG, "No refresh token available, user needs to re-authenticate")
+                return@withContext null
+            }
+            
+            Log.d(TAG, "Refreshing access token...")
+            val response = apiService.refreshToken(
+                clientId = CLIENT_ID,
+                clientSecret = CLIENT_SECRET,
+                refreshToken = refreshToken,
+                grantType = "refresh_token"
+            )
+            
+            if (response.isSuccessful) {
+                val tokenResponse = response.body()
+                if (tokenResponse != null) {
+                    saveAccessToken(tokenResponse.access_token)
+                    saveRefreshToken(tokenResponse.refresh_token)
+                    saveTokenExpiry(tokenResponse.expires_at)
+                    
+                    Log.d(TAG, "✅ Token refreshed successfully")
+                    return@withContext tokenResponse.access_token
+                }
+            } else {
+                Log.e(TAG, "Token refresh failed: ${response.code()} - ${response.message()}")
+                return@withContext null
+            }
+            
+            null
+        } catch (e: Exception) {
+            Log.e(TAG, "Error refreshing token", e)
+            null
+        }
     }
     
     fun clearTokens() {
         prefs.edit().clear().apply()
-        Log.d("StravaAuthManager", "Tokens cleared")
+        Log.d(TAG, "Tokens cleared")
     }
     
     fun isAuthenticated(): Boolean {
-        return getAccessToken() != null
+        return getAccessTokenSync() != null
     }
 }

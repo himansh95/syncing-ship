@@ -3,14 +3,20 @@
 ## Overview
 Successfully integrated Strava API into the Syncing Ship Android app, allowing users to upload their exercises with GPS data directly to Strava.
 
-## Your Strava App Credentials
-```
-Client ID: 178782
-Client Secret: d258083077f43998f09f62d821ea4fe6ff3f4003
-Redirect URI: syncingship://callback
-Authorization Callback Domain: redirectmeto.com
-Website: https://redirectmeto.com
-```
+## ⚠️ Security Note
+
+**Strava API credentials are stored securely in `local.properties` and are NOT committed to git.**
+
+To configure:
+1. Copy `local.properties.template` to `local.properties`
+2. Add your Strava credentials:
+   ```properties
+   strava.client.id=YOUR_CLIENT_ID
+   strava.client.secret=YOUR_CLIENT_SECRET
+   ```
+3. Credentials are automatically injected into BuildConfig at build time
+
+**Never commit `local.properties` to version control!**
 
 ## Files Created/Modified
 
@@ -114,7 +120,7 @@ Website: https://redirectmeto.com
 ```
 1. User clicks "Connect to Strava"
 2. App opens: https://www.strava.com/oauth/mobile/authorize?
-   - client_id=178782
+   - client_id={YOUR_CLIENT_ID}
    - redirect_uri=syncingship://callback
    - response_type=code
    - scope=activity:write,activity:read
@@ -124,8 +130,8 @@ Website: https://redirectmeto.com
 5. App intercepts deep link
 6. App exchanges code for token:
    POST https://www.strava.com/oauth/token
-   - client_id=178782
-   - client_secret=d258083077f43998f09f62d821ea4fe6ff3f4003
+   - client_id={YOUR_CLIENT_ID}
+   - client_secret={YOUR_CLIENT_SECRET}
    - code=XXXXX
    - grant_type=authorization_code
 

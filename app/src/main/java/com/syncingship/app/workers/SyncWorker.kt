@@ -8,6 +8,8 @@ import com.syncingship.app.database.UploadQueueDatabase
 import com.syncingship.app.database.UploadStatus
 import com.syncingship.app.utils.NotificationHelper
 import com.syncingship.app.utils.StravaAuthManager
+import com.syncingship.app.utils.ExerciseChangeDetector
+import com.samsung.android.sdk.health.data.HealthDataService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -31,15 +33,32 @@ class SyncWorker(
     
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            Log.d(TAG, "Starting sync work...")
+            Log.d(TAG, "=== Starting autonomous background sync ===")
             
-            // Check if authenticated
+            // STEP 1: Detect new exercises from Samsung Health (autonomous detection)
+            try {
+                Log.d(TAG, "Step 1: Detecting new exercises from Samsung Health...")
+                val healthDataStore = HealthDataService.getStore(context)
+                val changeDetector = ExerciseChangeDetector(context, healthDataStore)
+                val newExercisesCount = changeDetector.detectAndQueueNewExercises()
+                
+                if (newExercisesCount > 0) {
+                    Log.d(TAG, "✅ Detected and queued $newExercisesCount new exercise(s)")
+                } else {
+                    Log.d(TAG, "No new exercises detected")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error detecting new exercises (continuing with upload): ${e.message}", e)
+                // Continue to upload existing queued items even if detection fails
+            }
+            
+            // STEP 2: Check if authenticated
             if (!authManager.isAuthenticated()) {
-                Log.w(TAG, "Not authenticated with Strava, skipping sync")
+                Log.w(TAG, "Not authenticated with Strava, skipping upload")
                 return@withContext Result.success()
             }
             
-            // Get pending uploads from the queue
+            // STEP 3: Get pending uploads from the queue
             val pendingUploads = dao.getPendingUploads(limit = 20)
             
             if (pendingUploads.isEmpty()) {
@@ -47,7 +66,7 @@ class SyncWorker(
                 return@withContext Result.success()
             }
             
-            Log.d(TAG, "Processing ${pendingUploads.size} pending uploads")
+            Log.d(TAG, "Step 2: Processing ${pendingUploads.size} pending uploads")
             notificationHelper.showSyncStartNotification()
             
             var successCount = 0
@@ -115,11 +134,11 @@ class SyncWorker(
             val sevenDaysAgo = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
             dao.deleteOldSuccessful(sevenDaysAgo)
             
-            Log.d(TAG, "Sync complete: $successCount success, $failureCount failed")
+            Log.d(TAG, "=== Autonomous sync complete: $successCount success, $failureCount failed ===")
             return@withContext Result.success()
             
         } catch (e: Exception) {
-            Log.e(TAG, "Sync worker failed: ${e.message}", e)
+            Log.e(TAG, "Autonomous sync worker failed: ${e.message}", e)
             notificationHelper.showSyncFailureNotification("Sync failed: ${e.message}")
             return@withContext Result.retry()
         }
@@ -152,7 +171,7 @@ class SyncWorker(
     private suspend fun uploadToStrava(item: com.syncingship.app.database.UploadQueueEntity): kotlin.Result<String> {
         return withContext(Dispatchers.IO) {
             try {
-                // Get access token
+                // Get access token (will auto-refresh if expired)
                 val accessToken = authManager.getAccessToken()
                     ?: return@withContext kotlin.Result.failure(Exception("No access token"))
                 
@@ -168,7 +187,10 @@ class SyncWorker(
                     val dataType = "gpx".toRequestBody("text/plain".toMediaTypeOrNull())
                     val name = item.exerciseName.toRequestBody("text/plain".toMediaTypeOrNull())
                     val description = "Uploaded from Syncing Ship (Background Sync)".toRequestBody("text/plain".toMediaTypeOrNull())
-                    val activityType = "workout".toRequestBody("text/plain".toMediaTypeOrNull())
+                    
+                    // Map Samsung Health exercise type to Strava activity type
+                    val stravaActivityType = mapToStravaActivityType(item.exerciseType)
+                    val activityType = stravaActivityType.toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Upload to Strava
                     val response = apiService.uploadActivity(
@@ -200,6 +222,46 @@ class SyncWorker(
         }
     }
     
+    /**
+     * Map Samsung Health exercise type to Strava activity type
+     */
+    private fun mapToStravaActivityType(exerciseTypeString: String?): String {
+        // Try to extract numeric code from string like "RUNNING" or "1001"
+        val exerciseTypeCode = exerciseTypeString?.toIntOrNull()
+        
+        return when (exerciseTypeCode) {
+            1001 -> "Run" // Running
+            11007 -> "Run" // Treadmill
+            14001 -> "Ride" // Cycling
+            15003 -> "Ride" // Indoor cycling
+            1002 -> "Walk" // Walking
+            3001 -> "Hike" // Hiking
+            8001 -> "Swim" // Swimming
+            10001 -> "Yoga" // Yoga
+            2001 -> "WeightTraining" // Strength training
+            13001 -> "Elliptical" // Elliptical
+            14002 -> "Ride" // Mountain biking
+            15001 -> "Ride" // Spinning
+            6001 -> "RockClimbing" // Rock climbing
+            7001 -> "Rowing" // Rowing
+            9001 -> "IceSkate" // Ice skating
+            12001 -> "AlpineSki" // Skiing
+            12002 -> "Snowboard" // Snowboarding
+            16001 -> "StairStepper" // Stair climbing
+            else -> {
+                // Fallback: Try to map by exercise type name
+                when (exerciseTypeString?.uppercase()) {
+                    "RUNNING", "RUN" -> "Run"
+                    "CYCLING", "BIKE", "BIKING" -> "Ride"
+                    "WALKING", "WALK" -> "Walk"
+                    "HIKING", "HIKE" -> "Hike"
+                    "SWIMMING", "SWIM" -> "Swim"
+                    else -> "Workout" // Default for unknown types
+                }
+            }
+        }
+    }
+    
     companion object {
         private const val MAX_RETRY_COUNT = 3
         const val WORK_NAME = "strava_sync_work"
@@ -210,12 +272,12 @@ class SyncWorker(
                 .setRequiresBatteryNotLow(true)
                 .build()
             
+            // Autonomous sync: Check every 15 minutes for new exercises and upload
             val syncRequest = PeriodicWorkRequestBuilder<SyncWorker>(
-                30, TimeUnit.MINUTES,
-                15, TimeUnit.MINUTES // Flex interval
+                15, TimeUnit.MINUTES  // Run every 15 minutes (minimum allowed)
             )
                 .setConstraints(constraints)
-                .setInitialDelay(5, TimeUnit.MINUTES)
+                .setInitialDelay(2, TimeUnit.MINUTES) // Start after 2 minutes
                 .build()
             
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -224,7 +286,7 @@ class SyncWorker(
                 syncRequest
             )
             
-            Log.d("SyncWorker", "Scheduled periodic sync work")
+            Log.d("SyncWorker", "✅ Scheduled autonomous background sync (every 15 min)")
         }
         
         fun scheduleImmediately(context: Context) {
