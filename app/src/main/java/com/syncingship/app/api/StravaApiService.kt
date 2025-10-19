@@ -33,7 +33,8 @@ interface StravaApiService {
         @Part("data_type") dataType: RequestBody,
         @Part("name") name: RequestBody,
         @Part("description") description: RequestBody?,
-        @Part("activity_type") activityType: RequestBody?
+        @Part("activity_type") activityType: RequestBody?,
+        @Part("hide_from_home") hideFromHome: RequestBody?
     ): Response<StravaUploadResponse>
 }
 

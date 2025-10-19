@@ -6,12 +6,14 @@ import com.samsung.android.sdk.health.data.HealthDataStore
 import com.samsung.android.sdk.health.data.data.ChangeType
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.request.DataTypes
+import com.samsung.android.sdk.health.data.request.InstantTimeFilter
 import com.syncingship.app.database.ChangeTokenEntity
 import com.syncingship.app.database.UploadQueueDatabase
 import com.syncingship.app.database.UploadQueueEntity
 import com.syncingship.app.database.UploadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 /**
  * Service to detect and queue new exercises from Samsung Health using ChangeReadable interface
@@ -25,6 +27,7 @@ class ExerciseChangeDetector(
     private val database = UploadQueueDatabase.getDatabase(context)
     private val uploadDao = database.uploadQueueDao()
     private val tokenDao = database.changeTokenDao()
+    private val fileLogger = FileLogger(context)
     
     companion object {
         private const val DATA_TYPE_KEY = "EXERCISE"
@@ -36,10 +39,12 @@ class ExerciseChangeDetector(
      */
     suspend fun detectAndQueueNewExercises(): Int = withContext(Dispatchers.IO) {
         try {
+            fileLogger.d(TAG, "Starting change detection for exercises...")
             Log.d(TAG, "Starting change detection for exercises...")
             
             // Get the last page token
             val lastToken = tokenDao.getTokenString(DATA_TYPE_KEY)
+            fileLogger.d(TAG, "Last page token: ${lastToken ?: "none (first sync)"}")
             Log.d(TAG, "Last page token: ${lastToken ?: "none (first sync)"}")
             
             // Build change request using the correct API
@@ -50,8 +55,13 @@ class ExerciseChangeDetector(
                     .setPageSize(100)
                     .build()
             } else {
-                // First sync - get initial data
+                // First sync - get changes from last 2 hours
+                val twoHoursAgo = Instant.now().minusSeconds(2 * 60 * 60)
+                val now = Instant.now()
+                val timeFilter = InstantTimeFilter.of(twoHoursAgo, now)
+                fileLogger.d(TAG, "First sync - requesting changes since 2 hours ago")
                 DataTypes.EXERCISE.changedDataRequestBuilder
+                    .setChangeTimeFilter(timeFilter)
                     .setPageSize(100)
                     .build()
             }
@@ -63,6 +73,8 @@ class ExerciseChangeDetector(
             val changes = changeResponse.dataList
             val nextToken = changeResponse.pageToken
             
+            fileLogger.i(TAG, "Received ${changes.size} changes from Samsung Health")
+            fileLogger.d(TAG, "Next page token: ${nextToken ?: "none"}")
             Log.d(TAG, "Received ${changes.size} changes")
             Log.d(TAG, "Next page token: ${nextToken ?: "none"}")
             
@@ -72,31 +84,49 @@ class ExerciseChangeDetector(
                     dataType = DATA_TYPE_KEY,
                     token = nextToken
                 ))
+                fileLogger.d(TAG, "Saved new page token")
                 Log.d(TAG, "Saved new page token")
             }
             
             // Process changes
             var queuedCount = 0
+            var upsertCount = 0
+            var deleteCount = 0
+            var skippedCount = 0
+            
             changes.forEach { change ->
                 try {
                     when (change.changeType) {
                         ChangeType.UPSERT -> {
+                            upsertCount++
                             // New or modified exercise
                             val exerciseData = change.upsertDataPoint
-                            if (exerciseData != null && shouldQueueExercise(exerciseData)) {
-                                val queued = queueExerciseForUpload(exerciseData)
-                                if (queued) {
-                                    queuedCount++
+                            if (exerciseData != null) {
+                                val hasLocation = shouldQueueExercise(exerciseData)
+                                fileLogger.d(TAG, "Processing UPSERT: hasLocation=$hasLocation, startTime=${exerciseData.startTime}")
+                                
+                                if (hasLocation) {
+                                    val queued = queueExerciseForUpload(exerciseData)
+                                    if (queued) {
+                                        queuedCount++
+                                    }
+                                } else {
+                                    skippedCount++
+                                    fileLogger.w(TAG, "Skipped exercise without location data")
                                 }
+                            } else {
+                                fileLogger.w(TAG, "UPSERT change has null data point")
                             }
                         }
                         ChangeType.DELETE -> {
+                            deleteCount++
                             // Exercise was deleted
                             val deletedUid = change.deleteDataUid
                             if (deletedUid != null) {
                                 val exerciseId = generateExerciseId(deletedUid)
                                 val existing = uploadDao.getByExerciseId(exerciseId)
                                 if (existing != null) {
+                                    fileLogger.d(TAG, "Removing deleted exercise from queue: $exerciseId")
                                     Log.d(TAG, "Removing deleted exercise from queue: $exerciseId")
                                     uploadDao.delete(existing)
                                 }
@@ -104,14 +134,17 @@ class ExerciseChangeDetector(
                         }
                     }
                 } catch (e: Exception) {
+                    fileLogger.e(TAG, "Error processing change", e)
                     Log.e(TAG, "Error processing change", e)
                 }
             }
             
+            fileLogger.i(TAG, "Change detection summary: ${changes.size} total, $upsertCount upserts, $deleteCount deletes, $queuedCount queued, $skippedCount skipped")
             Log.d(TAG, "Queued $queuedCount new exercises for upload")
             queuedCount
             
         } catch (e: Exception) {
+            fileLogger.e(TAG, "Error detecting exercise changes", e)
             Log.e(TAG, "Error detecting exercise changes", e)
             0
         }
@@ -136,6 +169,7 @@ class ExerciseChangeDetector(
             // Check if already queued
             val existing = uploadDao.getByExerciseId(exerciseId)
             if (existing != null) {
+                fileLogger.d(TAG, "Exercise already in queue: $exerciseId")
                 Log.d(TAG, "Exercise already in queue: $exerciseId")
                 return false
             }
@@ -144,6 +178,7 @@ class ExerciseChangeDetector(
             val gpxData = try {
                 GpxUtils.generateGpxContent(exerciseData)
             } catch (e: Exception) {
+                fileLogger.e(TAG, "Failed to generate GPX for exercise", e)
                 Log.e(TAG, "Failed to generate GPX for exercise", e)
                 return false
             }
@@ -169,10 +204,12 @@ class ExerciseChangeDetector(
             )
             
             uploadDao.insert(queueEntity)
+            fileLogger.i(TAG, "✅ Queued exercise for upload: $exerciseName (distance: ${distance}m, calories: ${calories})")
             Log.d(TAG, "Queued exercise for upload: $exerciseName")
             true
             
         } catch (e: Exception) {
+            fileLogger.e(TAG, "Error queuing exercise for upload", e)
             Log.e(TAG, "Error queuing exercise for upload", e)
             false
         }
@@ -188,8 +225,15 @@ class ExerciseChangeDetector(
     
     private fun extractExerciseType(exerciseData: HealthDataPoint): String {
         return try {
-            exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.EXERCISE_TYPE)?.toString() ?: "Unknown"
+            val exerciseType = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.EXERCISE_TYPE)
+            exerciseType?.let {
+                // Extract numeric code (ordinal) instead of string name for consistency
+                val ordinalMethod = it.javaClass.getMethod("ordinal")
+                val code = ordinalMethod.invoke(it) as? Int
+                code?.toString() ?: "Unknown"
+            } ?: "Unknown"
         } catch (e: Exception) {
+            fileLogger.e(TAG, "Error extracting exercise type", e)
             "Unknown"
         }
     }

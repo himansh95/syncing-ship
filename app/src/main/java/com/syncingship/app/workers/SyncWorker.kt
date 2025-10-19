@@ -9,6 +9,7 @@ import com.syncingship.app.database.UploadStatus
 import com.syncingship.app.utils.NotificationHelper
 import com.syncingship.app.utils.StravaAuthManager
 import com.syncingship.app.utils.ExerciseChangeDetector
+import com.syncingship.app.utils.FileLogger
 import com.samsung.android.sdk.health.data.HealthDataService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,30 +31,38 @@ class SyncWorker(
     private val authManager = StravaAuthManager(context)
     private val notificationHelper = NotificationHelper(context)
     private val apiService = StravaApiClient.apiService
+    private val fileLogger = FileLogger(context)
     
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
+            fileLogger.separator()
+            fileLogger.i(TAG, "=== Starting autonomous background sync ===")
             Log.d(TAG, "=== Starting autonomous background sync ===")
             
             // STEP 1: Detect new exercises from Samsung Health (autonomous detection)
             try {
+                fileLogger.d(TAG, "Step 1: Detecting new exercises from Samsung Health...")
                 Log.d(TAG, "Step 1: Detecting new exercises from Samsung Health...")
                 val healthDataStore = HealthDataService.getStore(context)
                 val changeDetector = ExerciseChangeDetector(context, healthDataStore)
                 val newExercisesCount = changeDetector.detectAndQueueNewExercises()
                 
                 if (newExercisesCount > 0) {
+                    fileLogger.i(TAG, "✅ Detected and queued $newExercisesCount new exercise(s)")
                     Log.d(TAG, "✅ Detected and queued $newExercisesCount new exercise(s)")
                 } else {
+                    fileLogger.d(TAG, "No new exercises detected")
                     Log.d(TAG, "No new exercises detected")
                 }
             } catch (e: Exception) {
+                fileLogger.e(TAG, "Error detecting new exercises (continuing with upload): ${e.message}", e)
                 Log.e(TAG, "Error detecting new exercises (continuing with upload): ${e.message}", e)
                 // Continue to upload existing queued items even if detection fails
             }
             
             // STEP 2: Check if authenticated
             if (!authManager.isAuthenticated()) {
+                fileLogger.w(TAG, "Not authenticated with Strava, skipping upload")
                 Log.w(TAG, "Not authenticated with Strava, skipping upload")
                 return@withContext Result.success()
             }
@@ -62,10 +71,12 @@ class SyncWorker(
             val pendingUploads = dao.getPendingUploads(limit = 20)
             
             if (pendingUploads.isEmpty()) {
+                fileLogger.d(TAG, "No pending uploads in queue")
                 Log.d(TAG, "No pending uploads in queue")
                 return@withContext Result.success()
             }
             
+            fileLogger.i(TAG, "Step 2: Processing ${pendingUploads.size} pending uploads")
             Log.d(TAG, "Step 2: Processing ${pendingUploads.size} pending uploads")
             notificationHelper.showSyncStartNotification()
             
@@ -75,10 +86,12 @@ class SyncWorker(
             // Process each pending upload using stored GPX data
             for (item in pendingUploads) {
                 try {
+                    fileLogger.d(TAG, "Processing upload for exercise: ${item.exerciseName}")
                     Log.d(TAG, "Processing upload for exercise: ${item.exerciseName}")
                     
                     // Check if GPX data is available
                     if (item.gpxData.isNullOrEmpty()) {
+                        fileLogger.w(TAG, "No GPX data stored for ${item.exerciseName}, marking as failed")
                         Log.w(TAG, "No GPX data stored for ${item.exerciseName}, marking as failed")
                         dao.markAsFailed(
                             item.exerciseId,
@@ -101,11 +114,21 @@ class SyncWorker(
                         val activityId = result.getOrNull() ?: "uploaded"
                         dao.markAsSuccess(item.exerciseId, activityId)
                         successCount++
+                        fileLogger.i(TAG, "Successfully uploaded ${item.exerciseName} (Activity ID: $activityId)")
                         Log.d(TAG, "Successfully uploaded ${item.exerciseName}")
+                        
+                        // Show notification with activity details
+                        notificationHelper.showActivityUploadedNotification(
+                            activityName = item.exerciseName,
+                            activityId = activityId,
+                            distance = item.distance,
+                            calories = item.calories
+                        )
                     } else {
                         val error = result.exceptionOrNull()?.message ?: "Unknown error"
                         handleUploadFailure(item, error)
                         failureCount++
+                        fileLogger.e(TAG, "Failed to upload ${item.exerciseName}: $error")
                         Log.e(TAG, "Failed to upload ${item.exerciseName}: $error")
                     }
                     
@@ -113,6 +136,7 @@ class SyncWorker(
                     Thread.sleep(2000)
                     
                 } catch (e: Exception) {
+                    fileLogger.e(TAG, "Error uploading ${item.exerciseName}: ${e.message}", e)
                     Log.e(TAG, "Error uploading ${item.exerciseName}: ${e.message}", e)
                     handleUploadFailure(item, e.message ?: "Unknown error")
                     failureCount++
@@ -123,10 +147,12 @@ class SyncWorker(
             if (successCount > 0 || failureCount > 0) {
                 if (failureCount == 0) {
                     notificationHelper.showSyncSuccessNotification(successCount)
+                    fileLogger.i(TAG, "✅ Sync complete: $successCount exercises uploaded successfully")
                 } else {
                     notificationHelper.showSyncFailureNotification(
                         "Uploaded $successCount, Failed $failureCount exercises"
                     )
+                    fileLogger.w(TAG, "⚠️ Sync complete with errors: $successCount success, $failureCount failed")
                 }
             }
             
@@ -134,10 +160,12 @@ class SyncWorker(
             val sevenDaysAgo = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
             dao.deleteOldSuccessful(sevenDaysAgo)
             
+            fileLogger.i(TAG, "=== Autonomous sync complete: $successCount success, $failureCount failed ===")
             Log.d(TAG, "=== Autonomous sync complete: $successCount success, $failureCount failed ===")
             return@withContext Result.success()
             
         } catch (e: Exception) {
+            fileLogger.e(TAG, "Autonomous sync worker failed: ${e.message}", e)
             Log.e(TAG, "Autonomous sync worker failed: ${e.message}", e)
             notificationHelper.showSyncFailureNotification("Sync failed: ${e.message}")
             return@withContext Result.retry()
@@ -186,11 +214,15 @@ class SyncWorker(
                     
                     val dataType = "gpx".toRequestBody("text/plain".toMediaTypeOrNull())
                     val name = item.exerciseName.toRequestBody("text/plain".toMediaTypeOrNull())
-                    val description = "Uploaded from Syncing Ship (Background Sync)".toRequestBody("text/plain".toMediaTypeOrNull())
+                    val description = "Uploaded from Syncing Ship".toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Map Samsung Health exercise type to Strava activity type
                     val stravaActivityType = mapToStravaActivityType(item.exerciseType)
                     val activityType = stravaActivityType.toRequestBody("text/plain".toMediaTypeOrNull())
+                    
+                    // Determine if activity should be muted based on distance
+                    val shouldMute = shouldMuteActivity(item.distance, item.exerciseType)
+                    val hideFromHome = shouldMute.toString().toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Upload to Strava
                     val response = apiService.uploadActivity(
@@ -199,7 +231,8 @@ class SyncWorker(
                         dataType = dataType,
                         name = name,
                         description = description,
-                        activityType = activityType
+                        activityType = activityType,
+                        hideFromHome = hideFromHome
                     )
                     
                     if (response.isSuccessful) {
@@ -259,6 +292,60 @@ class SyncWorker(
                     else -> "Workout" // Default for unknown types
                 }
             }
+        }
+    }
+    
+    /**
+     * Determine if activity should be muted from home feed based on distance
+     */
+    private fun shouldMuteActivity(distanceMeters: Float, exerciseTypeString: String?): Boolean {
+        try {
+            if (distanceMeters <= 0) {
+                fileLogger.d(TAG, "Not muting: no distance data")
+                return false // Don't mute if no distance data
+            }
+            
+            val distanceKm = distanceMeters / 1000f
+            val syncPreferences = com.syncingship.app.utils.SyncPreferences(context)
+            
+            // Parse numeric exercise type code
+            val exerciseTypeCode = exerciseTypeString?.toIntOrNull()
+            
+            fileLogger.d(TAG, "Checking mute for type code: $exerciseTypeCode, distance: ${distanceKm}km")
+            
+            // Check against minimum distances based on activity type
+            return when (exerciseTypeCode) {
+                1002 -> { // Walking
+                    val minDistance = syncPreferences.minWalkDistanceKm
+                    if (distanceKm < minDistance) {
+                        fileLogger.i(TAG, "✋ Muting walk: ${distanceKm}km < ${minDistance}km threshold")
+                        Log.d(TAG, "✋ Muting walk: ${distanceKm}km < ${minDistance}km threshold")
+                        true
+                    } else {
+                        fileLogger.d(TAG, "Not muting walk: ${distanceKm}km >= ${minDistance}km")
+                        false
+                    }
+                }
+                14001, 14002, 15001, 15003 -> { // Cycling (road, mountain, spinning, indoor)
+                    val minDistance = syncPreferences.minCycleDistanceKm
+                    if (distanceKm < minDistance) {
+                        fileLogger.i(TAG, "✋ Muting cycle: ${distanceKm}km < ${minDistance}km threshold")
+                        Log.d(TAG, "✋ Muting cycle: ${distanceKm}km < ${minDistance}km threshold")
+                        true
+                    } else {
+                        fileLogger.d(TAG, "Not muting cycle: ${distanceKm}km >= ${minDistance}km")
+                        false
+                    }
+                }
+                else -> {
+                    fileLogger.d(TAG, "Not muting: activity type $exerciseTypeCode not configured for muting")
+                    false // Don't mute other activity types
+                }
+            }
+        } catch (e: Exception) {
+            fileLogger.e(TAG, "Error determining mute status", e)
+            Log.e(TAG, "Error determining mute status", e)
+            return false
         }
     }
     

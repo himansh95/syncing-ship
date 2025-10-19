@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.syncingship.app.R
@@ -69,6 +70,48 @@ class NotificationHelper(private val context: Context) {
             .build()
         
         notificationManager.notify(NOTIFICATION_ID, notification)
+    }
+    
+    fun showActivityUploadedNotification(
+        activityName: String,
+        activityId: String,
+        distance: Float? = null,
+        calories: Float? = null
+    ) {
+        // Create intent to open Strava activity
+        val stravaUrl = "https://www.strava.com/activities/$activityId"
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(stravaUrl))
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            activityId.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        
+        // Build content text with details
+        val contentText = buildString {
+            append("Uploaded to Strava")
+            if (distance != null && distance > 0) {
+                append(" • ${String.format("%.2f", distance / 1000)}km")
+            }
+            if (calories != null && calories > 0) {
+                append(" • ${calories.toInt()} cal")
+            }
+        }
+        
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("✅ $activityName")
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle()
+                .bigText("$contentText\n\nTap to view on Strava"))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+        
+        // Use unique notification ID for each activity
+        notificationManager.notify(activityId.hashCode(), notification)
     }
     
     fun showSyncFailureNotification(errorMessage: String) {

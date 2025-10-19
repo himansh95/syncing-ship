@@ -3,12 +3,16 @@
  */
 package com.syncingship.app.activity
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.DataBindingUtil
@@ -36,10 +40,29 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
     private lateinit var stravaAuthManager: StravaAuthManager
     private lateinit var binding: HealthMainBinding
 
+    companion object {
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
+    }
+    
+    // Register notification permission launcher
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted: Boolean ->
+        if (isGranted) {
+            android.util.Log.d("HealthMainActivity", "Notification permission granted")
+        } else {
+            android.util.Log.d("HealthMainActivity", "Notification permission denied")
+            showToast(this, "Notification permission is required for sync updates")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         stravaAuthManager = StravaAuthManager(this)
+        
+        // Request notification permission for Android 13+
+        requestNotificationPermission()
 
         try {
             // Try to create HealthMainViewModel with proper error handling
@@ -82,22 +105,25 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         }
 
         collectResponse()
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+    }    override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.connect_samsung_health, menu)
         return super.onCreateOptionsMenu(menu)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        when (item.itemId) {
+    }    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
             R.id.permission -> {
                 healthMainViewModel.connectToSamsungHealth(this)
                 true
+            }            R.id.menu_view_logs -> {
+                startActivity(Intent(this, com.syncingship.app.activity.LogViewerActivity::class.java))
+                true
             }
-
-            else -> false
+            R.id.menu_settings -> {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
+    }
 
     override fun onStop() {
         super.onStop()
@@ -166,7 +192,7 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 /**  Handle response of permission request */
-                healthMainViewModel.permissionResponse.collect { result ->
+                healthMainViewModel.permissionResponse.collect { result -> 
                     if (result.first == AppConstants.SUCCESS) {
                         launchRespectiveActivity(result.second)
                     } else if (result.first != AppConstants.WAITING) {
@@ -223,6 +249,34 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
             binding.btnConnectStrava.text = getString(R.string.connect_strava)
             binding.btnConnectStrava.backgroundTintList = 
                 android.content.res.ColorStateList.valueOf(getColor(android.R.color.holo_orange_dark))
+        }
+    }
+
+    /**
+     * Request notification permission for Android 13+
+     */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            when {
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED -> {
+                    android.util.Log.d("HealthMainActivity", "Notification permission already granted")
+                }
+                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> {
+                    // Show explanation dialog
+                    AlertDialog.Builder(this)
+                        .setTitle("Notification Permission")
+                        .setMessage("This app needs notification permission to show sync status updates when activities are uploaded to Strava.")
+                        .setPositiveButton("OK") { _, _ ->
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+                else -> {
+                    // Request permission directly
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         }
     }
 }

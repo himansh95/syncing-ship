@@ -7,5 +7,18 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:showAsAction="never"
-        android:title="@string/connect_to_samsung_health"/>
+        android:title="@string/connect_to_samsung_health"/>    <item
+        android:id="@+id/menu_view_logs"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:showAsAction="never"
+        android:title="View Background Sync Logs"
+        android:icon="@android:drawable/ic_menu_info_details"/>
+    <item
+        android:id="@+id/menu_settings"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:showAsAction="never"
+        android:title="Settings"
+        android:icon="@android:drawable/ic_menu_preferences"/>
 </menu>

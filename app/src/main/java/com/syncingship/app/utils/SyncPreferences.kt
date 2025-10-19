@@ -15,6 +15,8 @@ class SyncPreferences(context: Context) {
         private const val KEY_AUTO_SYNC_ENABLED = "auto_sync_enabled"
         private const val KEY_WIFI_ONLY = "wifi_only"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
+        private const val KEY_MIN_WALK_DISTANCE = "min_walk_distance_km"
+        private const val KEY_MIN_CYCLE_DISTANCE = "min_cycle_distance_km"
     }
     
     var isAutoSyncEnabled: Boolean
@@ -33,5 +35,25 @@ class SyncPreferences(context: Context) {
         get() = prefs.getLong(KEY_LAST_SYNC_TIME, 0L)
         set(value) {
             prefs.edit().putLong(KEY_LAST_SYNC_TIME, value).apply()
+        }
+    
+    /**
+     * Minimum distance (in km) for walking activities below which they will be muted from home feed
+     * Default: 2.0 km
+     */
+    var minWalkDistanceKm: Float
+        get() = prefs.getFloat(KEY_MIN_WALK_DISTANCE, 2.0f)
+        set(value) {
+            prefs.edit().putFloat(KEY_MIN_WALK_DISTANCE, value).apply()
+        }
+    
+    /**
+     * Minimum distance (in km) for cycling activities below which they will be muted from home feed
+     * Default: 5.0 km
+     */
+    var minCycleDistanceKm: Float
+        get() = prefs.getFloat(KEY_MIN_CYCLE_DISTANCE, 5.0f)
+        set(value) {
+            prefs.edit().putFloat(KEY_MIN_CYCLE_DISTANCE, value).apply()
         }
 }

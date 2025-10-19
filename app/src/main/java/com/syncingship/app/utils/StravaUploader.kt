@@ -16,6 +16,7 @@ class StravaUploader(private val context: Context) {
     
     private val authManager = StravaAuthManager(context)
     private val apiService = StravaApiClient.apiService
+    private val syncPreferences = SyncPreferences(context)
     
     suspend fun uploadExercise(exerciseData: HealthDataPoint): Result<String> {
         return withContext(Dispatchers.IO) {
@@ -64,6 +65,10 @@ class StravaUploader(private val context: Context) {
                     val stravaActivityType = mapToStravaActivityType(exerciseTypeCode)
                     val activityType = stravaActivityType.toRequestBody("text/plain".toMediaTypeOrNull())
                     
+                    // Determine if activity should be muted based on distance
+                    val shouldMute = shouldMuteActivity(exerciseData, exerciseTypeCode)
+                    val hideFromHome = shouldMute.toString().toRequestBody("text/plain".toMediaTypeOrNull())
+                    
                     // Upload to Strava
                     val response = apiService.uploadActivity(
                         authorization = "Bearer $accessToken",
@@ -71,7 +76,8 @@ class StravaUploader(private val context: Context) {
                         dataType = dataType,
                         name = name,
                         description = description,
-                        activityType = activityType
+                        activityType = activityType,
+                        hideFromHome = hideFromHome
                     )
                     
                     if (response.isSuccessful) {
@@ -112,6 +118,80 @@ class StravaUploader(private val context: Context) {
     
     fun isAuthenticated(): Boolean {
         return authManager.isAuthenticated()
+    }
+    
+    /**
+     * Determine if activity should be muted from home feed based on distance
+     */
+    private fun shouldMuteActivity(exerciseData: HealthDataPoint, exerciseTypeCode: Int?): Boolean {
+        try {
+            // Get distance from exercise data
+            val distanceMeters = getDistance(exerciseData)
+            if (distanceMeters <= 0) {
+                return false // Don't mute if no distance data
+            }
+            
+            val distanceKm = distanceMeters / 1000f
+            
+            // Check against minimum distances based on activity type
+            return when (exerciseTypeCode) {
+                1002 -> { // Walking
+                    val minDistance = syncPreferences.minWalkDistanceKm
+                    if (distanceKm < minDistance) {
+                        Log.d("StravaUploader", "Muting walk: ${distanceKm}km < ${minDistance}km")
+                        true
+                    } else {
+                        false
+                    }
+                }
+                14001, 14002, 15001, 15003 -> { // Cycling (road, mountain, spinning, indoor)
+                    val minDistance = syncPreferences.minCycleDistanceKm
+                    if (distanceKm < minDistance) {
+                        Log.d("StravaUploader", "Muting cycle: ${distanceKm}km < ${minDistance}km")
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false // Don't mute other activity types
+            }
+        } catch (e: Exception) {
+            Log.e("StravaUploader", "Error determining mute status", e)
+            return false
+        }
+    }
+    
+    /**
+     * Extract distance from exercise data in meters
+     */
+    private fun getDistance(exerciseData: HealthDataPoint): Float {
+        return try {
+            var totalDistance = 0.0
+            val sessions = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.SESSIONS)
+            if (sessions is List<*>) {
+                sessions.forEach { session ->
+                    session?.let { sessionObj ->
+                        try {
+                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
+                            val distanceResult = getDistanceMethod.invoke(sessionObj)
+                            val distance = when (distanceResult) {
+                                is Double -> distanceResult
+                                is Float -> distanceResult.toDouble()
+                                is Number -> distanceResult.toDouble()
+                                else -> 0.0
+                            }
+                            totalDistance += distance
+                        } catch (e: Exception) {
+                            // Ignore individual session errors
+                        }
+                    }
+                }
+            }
+            totalDistance.toFloat()
+        } catch (e: Exception) {
+            Log.e("StravaUploader", "Error extracting distance", e)
+            0f
+        }
     }
     
     /**
