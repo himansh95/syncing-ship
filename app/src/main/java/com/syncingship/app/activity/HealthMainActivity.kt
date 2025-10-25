@@ -33,6 +33,8 @@ import com.samsung.android.sdk.health.data.permission.AccessType
 import com.samsung.android.sdk.health.data.permission.Permission
 import com.samsung.android.sdk.health.data.request.DataTypes
 import kotlinx.coroutines.launch
+import com.syncingship.app.activity.ExerciseActivity
+import com.syncingship.app.activity.StravaAuthActivity
 
 class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
     
@@ -76,14 +78,10 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
             return
         }
         
-        /**  Initialize OnClickListener on Heart Rate, Sleep, Nutrition, Step and Exercise buttons and set sdk version */
+        /**  Initialize OnClickListener on Exercise button and set sdk version */
         binding = DataBindingUtil
             .setContentView<HealthMainBinding>(this, R.layout.health_main)
             .apply {
-                cvNutrition.setOnClickListener(this@HealthMainActivity)
-                cvStep.setOnClickListener(this@HealthMainActivity)
-                cvHeartRate.setOnClickListener(this@HealthMainActivity)
-                cvSleep.setOnClickListener(this@HealthMainActivity)
                 cvExercise.setOnClickListener(this@HealthMainActivity)
                 btnConnectStrava.setOnClickListener(this@HealthMainActivity)
                 versionValue.text = SdkVersion.getVersionName()
@@ -158,42 +156,6 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
 
     override fun onClick(view: View?) {
         when (view?.id) {
-            R.id.cv_nutrition -> {
-                val permSet = mutableSetOf(
-                    Permission.of(DataTypes.NUTRITION, AccessType.READ)
-                )
-                healthMainViewModel.checkForPermission(
-                    this,
-                    permSet,
-                    AppConstants.NUTRITION_ACTIVITY
-                )
-            }
-
-            R.id.cv_step -> {
-                val permSet = mutableSetOf(
-                    Permission.of(DataTypes.STEPS, AccessType.READ)
-                )
-                healthMainViewModel.checkForPermission(this, permSet, AppConstants.STEP_ACTIVITY)
-            }
-
-            R.id.cv_heart_rate -> {
-                val permSet = mutableSetOf(
-                    Permission.of(DataTypes.HEART_RATE, AccessType.READ)
-                )
-                healthMainViewModel.checkForPermission(
-                    this,
-                    permSet,
-                    AppConstants.HEART_RATE_ACTIVITY
-                )
-            }
-            R.id.cv_sleep -> {
-                val permSet = mutableSetOf(
-                    Permission.of(DataTypes.SLEEP, AccessType.READ),
-                    Permission.of(DataTypes.BLOOD_OXYGEN, AccessType.READ),
-                    Permission.of(DataTypes.SKIN_TEMPERATURE, AccessType.READ)
-                )
-                healthMainViewModel.checkForPermission(this, permSet, AppConstants.SLEEP_ACTIVITY)
-            }
             R.id.cv_exercise -> {
                 val permSet = mutableSetOf(
                     Permission.of(DataTypes.EXERCISE, AccessType.READ),
@@ -229,10 +191,6 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
 
     private fun launchRespectiveActivity(activityId: Int) {
         val intent = when (activityId) {
-            AppConstants.NUTRITION_ACTIVITY -> Intent(this, NutritionActivity::class.java)
-            AppConstants.STEP_ACTIVITY -> Intent(this, StepActivity::class.java)
-            AppConstants.HEART_RATE_ACTIVITY -> Intent(this, HeartRateActivity::class.java)
-            AppConstants.SLEEP_ACTIVITY -> Intent(this, SleepActivity::class.java)
             AppConstants.EXERCISE_ACTIVITY -> Intent(this, ExerciseActivity::class.java)
             else -> null
         }

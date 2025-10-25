@@ -20,42 +20,7 @@ class HealthViewModelFactory(private val context: Context) : ViewModelProvider.F
                 Log.e("HealthViewModelFactory", "Failed to create HealthMainViewModel", e)
                 throw e
             }
-        }        StepViewModel::class.java -> {
-            try {
-                StepViewModel(HealthDataService.getStore(context))
-            } catch (e: Exception) {
-                Log.e("HealthViewModelFactory", "Failed to create StepViewModel", e)
-                throw e
-            }
         }
-
-        NutritionViewModel::class.java -> {
-            try {
-                NutritionViewModel(HealthDataService.getStore(context))
-            } catch (e: Exception) {
-                Log.e("HealthViewModelFactory", "Failed to create NutritionViewModel", e)
-                throw e
-            }
-        }
-
-        HeartRateViewModel::class.java -> {
-            try {
-                HeartRateViewModel(HealthDataService.getStore(context))
-            } catch (e: Exception) {
-                Log.e("HealthViewModelFactory", "Failed to create HeartRateViewModel", e)
-                throw e
-            }
-        }
-
-        SleepViewModel::class.java -> {
-            try {
-                SleepViewModel(HealthDataService.getStore(context))
-            } catch (e: Exception) {
-                Log.e("HealthViewModelFactory", "Failed to create SleepViewModel", e)
-                throw e
-            }
-        }
-
         ExerciseViewModel::class.java -> {
             try {
                 ExerciseViewModel(HealthDataService.getStore(context))
@@ -64,13 +29,6 @@ class HealthViewModelFactory(private val context: Context) : ViewModelProvider.F
                 throw e
             }
         }
-
-        ChooseFoodViewModel::class.java ->
-            ChooseFoodViewModel(HealthDataService.getStore(context))
-
-        UpdateFoodViewModel::class.java ->
-            UpdateFoodViewModel(HealthDataService.getStore(context))
-
         else -> throw IllegalArgumentException("Unknown ViewModel class")
     } as T
 }
