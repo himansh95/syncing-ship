@@ -105,15 +105,20 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         }
 
         collectResponse()
-    }    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.connect_samsung_health, menu)
         return super.onCreateOptionsMenu(menu)
-    }    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.permission -> {
                 healthMainViewModel.connectToSamsungHealth(this)
                 true
-            }            R.id.menu_view_logs -> {
+            }
+            R.id.menu_view_logs -> {
                 startActivity(Intent(this, com.syncingship.app.activity.LogViewerActivity::class.java))
                 true
             }
@@ -121,8 +126,24 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
             }
+            R.id.menu_test_notification -> {
+                testNotification()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun testNotification() {
+        val notificationHelper = com.syncingship.app.utils.NotificationHelper(this)
+        notificationHelper.showActivityUploadedNotification(
+            activityName = "Test Activity",
+            activityId = "test123",
+            distance = 5000f,
+            calories = 300f,
+            isMuted = true
+        )
+        com.syncingship.app.utils.showToast(this, "Test notification sent!")
     }
 
     override fun onStop() {
@@ -164,14 +185,16 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                     permSet,
                     AppConstants.HEART_RATE_ACTIVITY
                 )
-            }            R.id.cv_sleep -> {
+            }
+            R.id.cv_sleep -> {
                 val permSet = mutableSetOf(
                     Permission.of(DataTypes.SLEEP, AccessType.READ),
                     Permission.of(DataTypes.BLOOD_OXYGEN, AccessType.READ),
                     Permission.of(DataTypes.SKIN_TEMPERATURE, AccessType.READ)
                 )
                 healthMainViewModel.checkForPermission(this, permSet, AppConstants.SLEEP_ACTIVITY)
-            }            R.id.cv_exercise -> {
+            }
+            R.id.cv_exercise -> {
                 val permSet = mutableSetOf(
                     Permission.of(DataTypes.EXERCISE, AccessType.READ),
                     Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
@@ -202,7 +225,9 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                 }
             }
         }
-    }    private fun launchRespectiveActivity(activityId: Int) {
+    }
+
+    private fun launchRespectiveActivity(activityId: Int) {
         val intent = when (activityId) {
             AppConstants.NUTRITION_ACTIVITY -> Intent(this, NutritionActivity::class.java)
             AppConstants.STEP_ACTIVITY -> Intent(this, StepActivity::class.java)

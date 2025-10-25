@@ -21,6 +21,7 @@ import com.syncingship.app.R
 import com.syncingship.app.databinding.ExerciseListItemBinding
 import com.syncingship.app.utils.GpxUtils
 import com.syncingship.app.utils.StravaUploader
+import com.syncingship.app.utils.ExerciseUtils
 import android.util.Log
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.request.DataType
@@ -71,8 +72,8 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                 .format(Date(exerciseData.startTime.toEpochMilli()))
             
             // Real data: Exercise type using Samsung Health constants
-            val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
-            binding.exerciseType.text = getExerciseTypeName(exerciseType)
+            val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
+            binding.exerciseType.text = exerciseType
             
             // Real data: Duration - Calculate from start/end times since DURATION field doesn't exist
             val duration = exerciseData.endTime?.let { endTime ->

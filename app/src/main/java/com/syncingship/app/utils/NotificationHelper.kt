@@ -41,7 +41,7 @@ class NotificationHelper(private val context: Context) {
     
     fun showSyncStartNotification() {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Syncing to Strava")
             .setContentText("Uploading exercises...")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -61,7 +61,7 @@ class NotificationHelper(private val context: Context) {
         )
         
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Sync Complete")
             .setContentText("Successfully uploaded $count exercise${if (count > 1) "s" else ""} to Strava")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -76,10 +76,12 @@ class NotificationHelper(private val context: Context) {
         activityName: String,
         activityId: String,
         distance: Float? = null,
-        calories: Float? = null
+        calories: Float? = null,
+        isMuted: Boolean = false
     ) {
         // Create intent to open Strava activity
         val stravaUrl = "https://www.strava.com/activities/$activityId"
+        FileLogger(context).d("NotificationHelper", "Opening Strava activity: $stravaUrl")
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(stravaUrl))
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -97,14 +99,25 @@ class NotificationHelper(private val context: Context) {
             if (calories != null && calories > 0) {
                 append(" • ${calories.toInt()} cal")
             }
+            if (isMuted) {
+                append(" • Hidden from feed")
+            }
+        }
+        
+        val bigText = buildString {
+            append(contentText)
+            if (isMuted) {
+                append("\n\n🔇 This activity is hidden from your followers' home feed (below minimum distance threshold)")
+            }
+            append("\n\nTap to view on Strava")
         }
         
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("✅ $activityName")
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle()
-                .bigText("$contentText\n\nTap to view on Strava"))
+            .bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -124,7 +137,7 @@ class NotificationHelper(private val context: Context) {
         )
         
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Sync Failed")
             .setContentText(errorMessage)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

@@ -160,9 +160,11 @@ class ExerciseActivity : AppCompatActivity() {
             Log.d(TAG, "Auto-sync enabled by default")
         }
         
-        // Schedule periodic background sync
-        SyncWorker.schedule(this)
-        Log.d(TAG, "Background sync scheduled")
+        // Schedule periodic sync worker to check for new exercises
+        if (syncPreferences.isAutoSyncEnabled) {
+            SyncWorker.schedule(this)
+            Log.d(TAG, "Periodic sync worker scheduled for exercise monitoring")
+        }
         
         // Observe pending upload count
         uploadQueueViewModel.pendingCount.observe(this) { count ->

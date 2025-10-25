@@ -27,16 +27,23 @@ class SyncingShipApplication : Application() {
     }
     
     /**
-     * Initialize background sync on app startup
+     * Initialize background sync on app startup.
+     * 
+     * Samsung Health SDK does NOT support real-time observers or broadcasts.
+     * Instead, we use periodic WorkManager to poll for changes every 15-30 minutes.
+     * 
+     * The change detection uses ChangedDataRequest with page tokens to efficiently
+     * detect only NEW exercises since the last sync.
      */
     private fun initializeBackgroundSync() {
         val syncPreferences = SyncPreferences(this)
         
         if (syncPreferences.isAutoSyncEnabled) {
-            Log.d("SyncingShipApp", "Auto-sync is enabled, scheduling background worker")
+            Log.d("SyncingShipApp", "Auto-sync enabled - scheduling periodic sync worker")
             SyncWorker.schedule(this)
         } else {
-            Log.d("SyncingShipApp", "Auto-sync is disabled")
+            Log.d("SyncingShipApp", "Auto-sync disabled - canceling periodic sync")
+            SyncWorker.cancel(this)
         }
     }
 }

@@ -33,9 +33,22 @@ interface StravaApiService {
         @Part("data_type") dataType: RequestBody,
         @Part("name") name: RequestBody,
         @Part("description") description: RequestBody?,
-        @Part("activity_type") activityType: RequestBody?,
-        @Part("hide_from_home") hideFromHome: RequestBody?
+        @Part("activity_type") activityType: RequestBody?
     ): Response<StravaUploadResponse>
+    
+    @GET("api/v3/uploads/{id}")
+    suspend fun getUploadStatus(
+        @Header("Authorization") authorization: String,
+        @Path("id") uploadId: Long
+    ): Response<StravaUploadResponse>
+    
+    @FormUrlEncoded
+    @PUT("api/v3/activities/{id}")
+    suspend fun updateActivity(
+        @Header("Authorization") authorization: String,
+        @Path("id") activityId: Long,
+        @Field("hide_from_home") hideFromHome: Boolean
+    ): Response<StravaActivityResponse>
 }
 
 data class StravaTokenResponse(
@@ -47,9 +60,15 @@ data class StravaTokenResponse(
 
 data class StravaUploadResponse(
     val id: Long,
-    val id_str: String,
-    val external_id: String,
+    val id_str: String?,
+    val external_id: String?,
     val error: String?,
     val status: String,
     val activity_id: Long?
+)
+
+data class StravaActivityResponse(
+    val id: Long,
+    val name: String?,
+    val hide_from_home: Boolean?
 )

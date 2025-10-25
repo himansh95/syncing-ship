@@ -18,6 +18,7 @@ abstract class UploadQueueDatabase : RoomDatabase() {
     abstract fun changeTokenDao(): ChangeTokenDao
     
     companion object {
+        private const val TAG = "UploadQueueDatabase"
         @Volatile
         private var INSTANCE: UploadQueueDatabase? = null
         

@@ -14,9 +14,11 @@ import java.io.File
 
 class StravaUploader(private val context: Context) {
     
+    private val TAG = "StravaUploader"
     private val authManager = StravaAuthManager(context)
     private val apiService = StravaApiClient.apiService
     private val syncPreferences = SyncPreferences(context)
+    private val fileLogger = FileLogger(context)
     
     suspend fun uploadExercise(exerciseData: HealthDataPoint): Result<String> {
         return withContext(Dispatchers.IO) {
@@ -42,16 +44,7 @@ class StravaUploader(private val context: Context) {
                     
                     // Get exercise name and type
                     val exerciseName = GpxUtils.getExerciseName(exerciseData)
-                    val exerciseTypeCode = try {
-                        val exerciseType = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.EXERCISE_TYPE)
-                        exerciseType?.let {
-                            val ordinalMethod = it.javaClass.getMethod("ordinal")
-                            ordinalMethod.invoke(it) as? Int
-                        }
-                    } catch (e: Exception) {
-                        Log.e("StravaUploader", "Error getting exercise type", e)
-                        null
-                    }
+                    val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
                     
                     // Prepare multipart request
                     val requestFile = gpxFile.asRequestBody("application/gpx+xml".toMediaTypeOrNull())
@@ -62,33 +55,69 @@ class StravaUploader(private val context: Context) {
                     val description = "Uploaded from Syncing Ship".toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Map Samsung Health exercise type to Strava activity type
-                    val stravaActivityType = mapToStravaActivityType(exerciseTypeCode)
+                    val stravaActivityType = ExerciseUtils.mapToStravaActivityType(exerciseType)
                     val activityType = stravaActivityType.toRequestBody("text/plain".toMediaTypeOrNull())
                     
                     // Determine if activity should be muted based on distance
-                    val shouldMute = shouldMuteActivity(exerciseData, exerciseTypeCode)
-                    val hideFromHome = shouldMute.toString().toRequestBody("text/plain".toMediaTypeOrNull())
+                    val distance = ExerciseUtils.getDistance(exerciseData)
+                    val shouldMute = ExerciseUtils.shouldMuteActivity(distance, exerciseType, context)
                     
-                    // Upload to Strava
-                    val response = apiService.uploadActivity(
+                    fileLogger.i(TAG, "📤 Uploading: $exerciseName | Type: $exerciseType -> $stravaActivityType | Distance: ${String.format("%.2f", distance/1000)}km | Will mute: $shouldMute")
+                    
+                    // STEP 1: Upload to Strava (this returns upload ID, not activity ID)
+                    val uploadResponse = apiService.uploadActivity(
                         authorization = "Bearer $accessToken",
                         file = body,
                         dataType = dataType,
                         name = name,
                         description = description,
-                        activityType = activityType,
-                        hideFromHome = hideFromHome
+                        activityType = activityType
                     )
                     
-                    if (response.isSuccessful) {
-                        val uploadResponse = response.body()
-                        Log.d("StravaUploader", "Upload successful: ${uploadResponse?.status}")
-                        Result.success("Successfully uploaded to Strava!")
-                    } else {
-                        val errorBody = response.errorBody()?.string()
-                        Log.e("StravaUploader", "Upload failed: $errorBody")
-                        Result.failure(Exception("Upload failed: ${response.code()}"))
+                    if (!uploadResponse.isSuccessful) {
+                        val errorBody = uploadResponse.errorBody()?.string()
+                        fileLogger.e(TAG, "Upload failed: ${uploadResponse.code()} - $errorBody")
+                        return@withContext Result.failure(Exception("Upload failed: ${uploadResponse.code()}"))
                     }
+                    
+                    val uploadData = uploadResponse.body()
+                        ?: return@withContext Result.failure(Exception("Upload response is null"))
+                    
+                    if (uploadData.error != null) {
+                        fileLogger.e(TAG, "Upload error: ${uploadData.error}")
+                        return@withContext Result.failure(Exception("Upload error: ${uploadData.error}"))
+                    }
+                    
+                    fileLogger.d(TAG, "Upload initiated. Upload ID: ${uploadData.id}, Status: ${uploadData.status}")
+                    
+                    // STEP 2: Poll for activity ID (upload processing can take a few seconds)
+                    val activityId = pollForActivityId(accessToken, uploadData.id)
+                        ?: return@withContext Result.failure(Exception("Failed to get activity ID from upload"))
+                    
+                    fileLogger.i(TAG, "✅ Upload complete. Activity ID: $activityId")
+                    
+                    // STEP 3: Update activity to hide from home if needed
+                    if (shouldMute) {
+                        try {
+                            val updateResponse = apiService.updateActivity(
+                                authorization = "Bearer $accessToken",
+                                activityId = activityId,
+                                hideFromHome = true
+                            )
+                            
+                            if (updateResponse.isSuccessful) {
+                                fileLogger.i(TAG, "🔇 Activity $activityId hidden from home feed")
+                            } else {
+                                fileLogger.w(TAG, "Failed to hide activity from home: ${updateResponse.code()}")
+                                // Don't fail the entire upload for this
+                            }
+                        } catch (e: Exception) {
+                            fileLogger.w(TAG, "Error hiding activity from home: ${e.message}")
+                            // Don't fail the entire upload for this
+                        }
+                    }
+                    
+                    Result.success("Successfully uploaded to Strava! Activity ID: $activityId")
                 } finally {
                     // Clean up temp file
                     gpxFile.delete()
@@ -98,6 +127,52 @@ class StravaUploader(private val context: Context) {
                 Result.failure(e)
             }
         }
+    }
+    
+    /**
+     * Poll the upload status endpoint to get the activity ID.
+     * Strava processes uploads asynchronously, so we need to wait for it.
+     */
+    private suspend fun pollForActivityId(accessToken: String, uploadId: Long): Long? {
+        val maxAttempts = 10
+        val delayMs = 2000L // 2 seconds between polls
+        
+        repeat(maxAttempts) { attempt ->
+            try {
+                val response = apiService.getUploadStatus(
+                    authorization = "Bearer $accessToken",
+                    uploadId = uploadId
+                )
+                
+                if (response.isSuccessful) {
+                    val uploadStatus = response.body()
+                    fileLogger.d(TAG, "Poll attempt ${attempt + 1}: Status=${uploadStatus?.status}, ActivityID=${uploadStatus?.activity_id}")
+                    
+                    // Check if we have an activity ID
+                    if (uploadStatus?.activity_id != null && uploadStatus.activity_id > 0) {
+                        return uploadStatus.activity_id
+                    }
+                    
+                    // Check for error
+                    if (uploadStatus?.error != null) {
+                        fileLogger.e(TAG, "Upload processing error: ${uploadStatus.error}")
+                        return null
+                    }
+                    
+                    // If status is still processing, wait and try again
+                    if (uploadStatus?.status == "Your activity is still being processed.") {
+                        kotlinx.coroutines.delay(delayMs)
+                    }
+                } else {
+                    fileLogger.w(TAG, "Upload status check failed: ${response.code()}")
+                }
+            } catch (e: Exception) {
+                fileLogger.e(TAG, "Error polling upload status: ${e.message}")
+            }
+        }
+        
+        fileLogger.w(TAG, "Failed to get activity ID after $maxAttempts attempts")
+        return null
     }
     
     private fun createTempGpxFile(exerciseData: HealthDataPoint): File? {
@@ -118,106 +193,5 @@ class StravaUploader(private val context: Context) {
     
     fun isAuthenticated(): Boolean {
         return authManager.isAuthenticated()
-    }
-    
-    /**
-     * Determine if activity should be muted from home feed based on distance
-     */
-    private fun shouldMuteActivity(exerciseData: HealthDataPoint, exerciseTypeCode: Int?): Boolean {
-        try {
-            // Get distance from exercise data
-            val distanceMeters = getDistance(exerciseData)
-            if (distanceMeters <= 0) {
-                return false // Don't mute if no distance data
-            }
-            
-            val distanceKm = distanceMeters / 1000f
-            
-            // Check against minimum distances based on activity type
-            return when (exerciseTypeCode) {
-                1002 -> { // Walking
-                    val minDistance = syncPreferences.minWalkDistanceKm
-                    if (distanceKm < minDistance) {
-                        Log.d("StravaUploader", "Muting walk: ${distanceKm}km < ${minDistance}km")
-                        true
-                    } else {
-                        false
-                    }
-                }
-                14001, 14002, 15001, 15003 -> { // Cycling (road, mountain, spinning, indoor)
-                    val minDistance = syncPreferences.minCycleDistanceKm
-                    if (distanceKm < minDistance) {
-                        Log.d("StravaUploader", "Muting cycle: ${distanceKm}km < ${minDistance}km")
-                        true
-                    } else {
-                        false
-                    }
-                }
-                else -> false // Don't mute other activity types
-            }
-        } catch (e: Exception) {
-            Log.e("StravaUploader", "Error determining mute status", e)
-            return false
-        }
-    }
-    
-    /**
-     * Extract distance from exercise data in meters
-     */
-    private fun getDistance(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalDistance = 0.0
-            val sessions = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
-                            val distanceResult = getDistanceMethod.invoke(sessionObj)
-                            val distance = when (distanceResult) {
-                                is Double -> distanceResult
-                                is Float -> distanceResult.toDouble()
-                                is Number -> distanceResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalDistance += distance
-                        } catch (e: Exception) {
-                            // Ignore individual session errors
-                        }
-                    }
-                }
-            }
-            totalDistance.toFloat()
-        } catch (e: Exception) {
-            Log.e("StravaUploader", "Error extracting distance", e)
-            0f
-        }
-    }
-    
-    /**
-     * Map Samsung Health exercise type to Strava activity type
-     */
-    private fun mapToStravaActivityType(exerciseType: Int?): String {
-        return when (exerciseType) {
-            1001 -> "Run" // Running
-            11007 -> "Run" // Treadmill
-            14001 -> "Ride" // Cycling
-            15003 -> "Ride" // Indoor cycling
-            1002 -> "Walk" // Walking
-            3001 -> "Hike" // Hiking
-            8001 -> "Swim" // Swimming
-            10001 -> "Yoga" // Yoga
-            2001 -> "WeightTraining" // Strength training
-            13001 -> "Elliptical" // Elliptical
-            14002 -> "Ride" // Mountain biking
-            15001 -> "Ride" // Spinning
-            6001 -> "RockClimbing" // Rock climbing
-            7001 -> "Rowing" // Rowing
-            9001 -> "IceSkate" // Ice skating
-            12001 -> "AlpineSki" // Skiing
-            12002 -> "Snowboard" // Snowboarding
-            16001 -> "StairStepper" // Stair climbing
-            else -> "Workout" // Default for unknown types
-        }
     }
 }

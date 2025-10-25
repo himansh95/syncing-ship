@@ -264,7 +264,7 @@ object GpxUtils {
         sb.append("<gpx xmlns=\"http://www.topografix.com/GPX/1/1\" ")
         sb.append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" ")
         sb.append("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\" ")
-        sb.append("version=\"1.1\" creator=\"Syncing Ship\" ")
+        sb.append("version=\"1.1\" creator=\"Samsung Health_0.2\" ")
         sb.append("xsi:schemaLocation=\"http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd ")
         sb.append("http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd\">\n")
         
@@ -462,19 +462,8 @@ object GpxUtils {
             Log.d("GpxUtils", "=== Extracting exercise metadata ===")
             
             val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
-            
-            // Try to get the exercise type code - it's typically stored as an ordinal or similar
-            var exerciseTypeCode: Int? = null
-            if (exerciseType != null) {
-                try {
-                    // For enums, ordinal() gives a numeric value
-                    val ordinalMethod = exerciseType.javaClass.getMethod("ordinal")
-                    exerciseTypeCode = ordinalMethod.invoke(exerciseType) as? Int
-                    Log.d("GpxUtils", "Exercise type code: $exerciseTypeCode")
-                } catch (e: Exception) {
-                    Log.d("GpxUtils", "Could not get exercise type code: ${e.message}")
-                }
-            }
+            val exerciseTypeString = exerciseType?.toString()
+            Log.d("GpxUtils", "Exercise type: $exerciseTypeString")
             
             val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
             if (sessions is List<*> && sessions.isNotEmpty()) {
@@ -581,7 +570,7 @@ object GpxUtils {
                 Log.d("GpxUtils", "Avg gradient: $avgGradient%")
                 
                 return ExerciseMetadata(
-                    exerciseTypeCode = exerciseTypeCode,
+                    exerciseTypeCode = null, // Not needed, exercise type is available as string from EXERCISE_TYPE field
                     distance = distance,
                     elevationGain = elevationGain,
                     avgGradient = avgGradient,
@@ -595,28 +584,28 @@ object GpxUtils {
         
         return null
     }
-
+    
     fun getExerciseName(exerciseData: HealthDataPoint): String {
-        val exerciseTypeCode = getExerciseType(exerciseData)
+        val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
         val startTime = exerciseData.startTime.toEpochMilli()
         val hour = java.util.Calendar.getInstance().apply { timeInMillis = startTime }.get(java.util.Calendar.HOUR_OF_DAY)
         
         // Extract distance and calories for creative naming
-        val distanceMeters = extractDistance(exerciseData)
+        val distanceMeters = ExerciseUtils.getDistance(exerciseData)
         val distanceKm = distanceMeters / 1000f
-        val calories = extractCalories(exerciseData)
+        val calories = ExerciseUtils.getCalories(exerciseData)
         
         // Time-of-day prefix
         val timePrefix = when (hour) {
-            in 5..11 -> "Morning"
-            in 12..17 -> "Afternoon"
-            in 18..21 -> "Evening"
+            in 3..11 -> "Morning"
+            in 12..15 -> "Afternoon"
+            in 16..19 -> "Evening"
             else -> "Night"
         }
         
         // Generate creative name based on activity type
-        return when (exerciseTypeCode) {
-            1001, 11007 -> { // Running, Treadmill
+        return when (exerciseType.uppercase()) {
+            "RUNNING", "RUN", "TREADMILL" -> {
                 when {
                     distanceKm >= 42 -> "Marathon Run 🏆"
                     distanceKm >= 21 -> "Half Marathon 🎯"
@@ -626,21 +615,21 @@ object GpxUtils {
                     else -> "$timePrefix Run"
                 }
             }
-            1002 -> { // Walking
+            "WALKING", "WALK" -> {
                 when {
                     distanceKm >= 10 -> "Epic ${String.format("%.0f", distanceKm)}K Walk"
                     distanceKm >= 5 -> "${String.format("%.0f", distanceKm)}K Walk"
                     else -> "$timePrefix Stroll"
                 }
             }
-            3001 -> { // Hiking
+            "HIKING", "HIKE" -> {
                 when {
                     distanceKm >= 15 -> "Epic Hike"
                     distanceKm >= 10 -> "Long Hike"
                     else -> "$timePrefix Hike"
                 }
             }
-            14001, 14002, 15001, 15003 -> { // Cycling variants
+            "CYCLING", "BIKE", "BIKING", "INDOOR_CYCLING", "MOUNTAIN_BIKING", "SPINNING" -> {
                 when {
                     distanceKm >= 160 -> "Gran Fondo 🚴"  // 100+ miles
                     distanceKm >= 100 -> "Century Ride 🚴"
@@ -649,58 +638,29 @@ object GpxUtils {
                     else -> "Quick Spin"
                 }
             }
-            8001 -> { // Swimming
+            "SWIMMING", "SWIM" -> {
                 when {
                     distanceKm >= 2 -> "Long Swim"
                     distanceKm >= 1 -> "${String.format("%.1f", distanceKm)}K Swim"
                     else -> "$timePrefix Swim"
                 }
             }
-            10001 -> "$timePrefix Yoga" // Yoga
-            2001 -> { // Strength training
+            "YOGA" -> "$timePrefix Yoga"
+            "STRENGTH_TRAINING", "WEIGHT_TRAINING", "WEIGHTS" -> {
                 when {
                     calories >= 500 -> "Intense Workout 💪"
                     calories >= 300 -> "Strength Session"
                     else -> "$timePrefix Weights"
                 }
             }
-            13001 -> "$timePrefix Elliptical" // Elliptical
-            6001 -> "$timePrefix Climb" // Rock climbing
-            7001 -> "$timePrefix Row" // Rowing
-            9001 -> "$timePrefix Skate" // Ice skating
-            12001 -> "$timePrefix Ski" // Skiing
-            12002 -> "$timePrefix Snowboard" // Snowboarding
-            16001 -> "$timePrefix Stairs" // Stair climbing
+            "ELLIPTICAL" -> "$timePrefix Elliptical"
+            "ROCK_CLIMBING", "CLIMBING" -> "$timePrefix Climb"
+            "ROWING", "ROW" -> "$timePrefix Row"
+            "ICE_SKATING", "SKATING" -> "$timePrefix Skate"
+            "SKIING", "SKI" -> "$timePrefix Ski"
+            "SNOWBOARDING", "SNOWBOARD" -> "$timePrefix Snowboard"
+            "STAIR_CLIMBING", "STAIRS" -> "$timePrefix Stairs"
             else -> "$timePrefix Workout"
-        }
-    }
-    
-    private fun extractDistance(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalDistance = 0.0
-            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
-                            val distanceResult = getDistanceMethod.invoke(sessionObj)
-                            val distance = when (distanceResult) {
-                                is Double -> distanceResult
-                                is Float -> distanceResult.toDouble()
-                                is Number -> distanceResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalDistance += distance
-                        } catch (e: Exception) {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-            totalDistance.toFloat()
-        } catch (e: Exception) {
-            0f
         }
     }
     
@@ -711,51 +671,6 @@ object GpxUtils {
             endTime - startTime
         } catch (e: Exception) {
             0L
-        }
-    }
-    
-    private fun extractCalories(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalCalories = 0.0
-            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getCaloriesMethod = sessionObj.javaClass.getMethod("getCalories")
-                            val caloriesResult = getCaloriesMethod.invoke(sessionObj)
-                            val calories = when (caloriesResult) {
-                                is Double -> caloriesResult
-                                is Float -> caloriesResult.toDouble()
-                                is Number -> caloriesResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalCalories += calories
-                        } catch (e: Exception) {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-            totalCalories.toFloat()
-        } catch (e: Exception) {
-            0f
-        }
-    }
-    
-    fun getExerciseType(exerciseData: HealthDataPoint): Int? {
-        return try {
-            val exerciseType = exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)
-            if (exerciseType != null) {
-                // Get the ordinal value of the enum
-                val ordinalMethod = exerciseType.javaClass.getMethod("ordinal")
-                ordinalMethod.invoke(exerciseType) as? Int
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            Log.e("GpxUtils", "Error getting exercise type", e)
-            null
         }
     }
     

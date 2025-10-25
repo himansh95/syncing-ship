@@ -9,6 +9,7 @@ import com.syncingship.app.database.UploadQueueDao
 import com.syncingship.app.database.UploadQueueDatabase
 import com.syncingship.app.database.UploadQueueEntity
 import com.syncingship.app.database.UploadStatus
+import com.syncingship.app.utils.ExerciseUtils
 import com.syncingship.app.utils.GpxUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,11 +44,11 @@ class UploadQueueRepository(context: Context) {
                 val startTimeMillis = exerciseData.startTime.toEpochMilli()
                 val exerciseId = "${startTimeMillis}_${exerciseData.hashCode()}"
                 val exerciseName = GpxUtils.getExerciseName(exerciseData)
-                val exerciseType = getExerciseType(exerciseData)
+                val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
                 val startTime = startTimeMillis
                 val endTime = exerciseData.endTime?.toEpochMilli() ?: startTimeMillis
-                val distance = getDistance(exerciseData)
-                val calories = getCalories(exerciseData)
+                val distance = ExerciseUtils.getDistance(exerciseData)
+                val calories = ExerciseUtils.getCalories(exerciseData)
                 
                 // Check if already in queue
                 val existing = dao.getByExerciseId(exerciseId)
@@ -95,72 +96,6 @@ class UploadQueueRepository(context: Context) {
     suspend fun isInQueue(exerciseId: String): Boolean {
         return withContext(Dispatchers.IO) {
             dao.getByExerciseId(exerciseId) != null
-        }
-    }
-    
-    private fun getExerciseType(exerciseData: HealthDataPoint): String {
-        return try {
-            exerciseData.getValue(DataType.ExerciseType.EXERCISE_TYPE)?.toString() ?: "Unknown"
-        } catch (e: Exception) {
-            "Unknown"
-        }
-    }
-    
-    private fun getDistance(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalDistance = 0.0
-            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
-                            val distanceResult = getDistanceMethod.invoke(sessionObj)
-                            val distance = when (distanceResult) {
-                                is Double -> distanceResult
-                                is Float -> distanceResult.toDouble()
-                                is Number -> distanceResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalDistance += distance
-                        } catch (e: Exception) {
-                            Log.e("UploadQueueRepository", "Error extracting distance", e)
-                        }
-                    }
-                }
-            }
-            totalDistance.toFloat()
-        } catch (e: Exception) {
-            0f
-        }
-    }
-    
-    private fun getCalories(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalCalories = 0.0
-            val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getCaloriesMethod = sessionObj.javaClass.getMethod("getCalories")
-                            val caloriesResult = getCaloriesMethod.invoke(sessionObj)
-                            val calories = when (caloriesResult) {
-                                is Double -> caloriesResult
-                                is Float -> caloriesResult.toDouble()
-                                is Number -> caloriesResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalCalories += calories
-                        } catch (e: Exception) {
-                            Log.e("UploadQueueRepository", "Error extracting calories", e)
-                        }
-                    }
-                }
-            }
-            totalCalories.toFloat()
-        } catch (e: Exception) {
-            0f
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.syncingship.app.utils
 
 import android.content.Context
-import android.util.Log
 import com.samsung.android.sdk.health.data.HealthDataStore
 import com.samsung.android.sdk.health.data.data.ChangeType
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
@@ -39,13 +38,16 @@ class ExerciseChangeDetector(
      */
     suspend fun detectAndQueueNewExercises(): Int = withContext(Dispatchers.IO) {
         try {
-            fileLogger.d(TAG, "Starting change detection for exercises...")
-            Log.d(TAG, "Starting change detection for exercises...")
+            fileLogger.separator()
+            fileLogger.i(TAG, "🔄 === CHANGE DETECTION START ===")
             
             // Get the last page token
             val lastToken = tokenDao.getTokenString(DATA_TYPE_KEY)
-            fileLogger.d(TAG, "Last page token: ${lastToken ?: "none (first sync)"}")
-            Log.d(TAG, "Last page token: ${lastToken ?: "none (first sync)"}")
+            if (lastToken != null) {
+                fileLogger.i(TAG, "📖 Retrieved stored token: $lastToken")
+            } else {
+                fileLogger.i(TAG, "🆕 No stored token - FIRST SYNC")
+            }
             
             // Build change request using the correct API
             val changeRequest = if (lastToken != null) {
@@ -73,19 +75,29 @@ class ExerciseChangeDetector(
             val changes = changeResponse.dataList
             val nextToken = changeResponse.pageToken
             
-            fileLogger.i(TAG, "Received ${changes.size} changes from Samsung Health")
+            fileLogger.i(TAG, "📊 Received ${changes.size} changes from Samsung Health")
             fileLogger.d(TAG, "Next page token: ${nextToken ?: "none"}")
-            Log.d(TAG, "Received ${changes.size} changes")
-            Log.d(TAG, "Next page token: ${nextToken ?: "none"}")
             
-            // Save the new token for next sync
-            if (nextToken != null) {
-                tokenDao.saveToken(ChangeTokenEntity(
+            // Diagnose why we might not have a token
+            if (nextToken == null) {
+                if (changes.isEmpty()) {
+                    fileLogger.i(TAG, "⚠️ No token received - Reason: No changes available (normal if no new exercises)")
+                } else {
+                    fileLogger.i(TAG, "✅ No token received - Reason: All changes retrieved in single page (${changes.size} changes)")
+                }
+                fileLogger.i(TAG, "Will use previous token: $lastToken for next sync")
+            } else {
+                // Save the new token for next sync
+                val tokenEntity = ChangeTokenEntity(
                     dataType = DATA_TYPE_KEY,
                     token = nextToken
-                ))
-                fileLogger.d(TAG, "Saved new page token")
-                Log.d(TAG, "Saved new page token")
+                )
+                tokenDao.saveToken(tokenEntity)
+                fileLogger.i(TAG, "💾 SAVED new page token: $nextToken")
+                
+                // Verify it was saved by reading it back
+                val verifyToken = tokenDao.getTokenString(DATA_TYPE_KEY)
+                fileLogger.i(TAG, "✅ VERIFIED token read back: $verifyToken")
             }
             
             // Process changes
@@ -127,7 +139,6 @@ class ExerciseChangeDetector(
                                 val existing = uploadDao.getByExerciseId(exerciseId)
                                 if (existing != null) {
                                     fileLogger.d(TAG, "Removing deleted exercise from queue: $exerciseId")
-                                    Log.d(TAG, "Removing deleted exercise from queue: $exerciseId")
                                     uploadDao.delete(existing)
                                 }
                             }
@@ -135,17 +146,14 @@ class ExerciseChangeDetector(
                     }
                 } catch (e: Exception) {
                     fileLogger.e(TAG, "Error processing change", e)
-                    Log.e(TAG, "Error processing change", e)
                 }
             }
             
             fileLogger.i(TAG, "Change detection summary: ${changes.size} total, $upsertCount upserts, $deleteCount deletes, $queuedCount queued, $skippedCount skipped")
-            Log.d(TAG, "Queued $queuedCount new exercises for upload")
             queuedCount
             
         } catch (e: Exception) {
             fileLogger.e(TAG, "Error detecting exercise changes", e)
-            Log.e(TAG, "Error detecting exercise changes", e)
             0
         }
     }
@@ -170,7 +178,6 @@ class ExerciseChangeDetector(
             val existing = uploadDao.getByExerciseId(exerciseId)
             if (existing != null) {
                 fileLogger.d(TAG, "Exercise already in queue: $exerciseId")
-                Log.d(TAG, "Exercise already in queue: $exerciseId")
                 return false
             }
             
@@ -179,16 +186,15 @@ class ExerciseChangeDetector(
                 GpxUtils.generateGpxContent(exerciseData)
             } catch (e: Exception) {
                 fileLogger.e(TAG, "Failed to generate GPX for exercise", e)
-                Log.e(TAG, "Failed to generate GPX for exercise", e)
                 return false
             }
             
             // Extract exercise metadata
             val exerciseName = GpxUtils.getExerciseName(exerciseData)
-            val exerciseType = extractExerciseType(exerciseData)
+            val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
             val endTime = exerciseData.endTime?.toEpochMilli() ?: startTimeMillis
-            val distance = extractDistance(exerciseData)
-            val calories = extractCalories(exerciseData)
+            val distance = ExerciseUtils.getDistance(exerciseData)
+            val calories = ExerciseUtils.getCalories(exerciseData)
             
             // Create queue entity with complete GPX data
             val queueEntity = UploadQueueEntity(
@@ -205,12 +211,10 @@ class ExerciseChangeDetector(
             
             uploadDao.insert(queueEntity)
             fileLogger.i(TAG, "✅ Queued exercise for upload: $exerciseName (distance: ${distance}m, calories: ${calories})")
-            Log.d(TAG, "Queued exercise for upload: $exerciseName")
             true
             
         } catch (e: Exception) {
             fileLogger.e(TAG, "Error queuing exercise for upload", e)
-            Log.e(TAG, "Error queuing exercise for upload", e)
             false
         }
     }
@@ -223,86 +227,12 @@ class ExerciseChangeDetector(
         return "exercise_${healthDataId}"
     }
     
-    private fun extractExerciseType(exerciseData: HealthDataPoint): String {
-        return try {
-            val exerciseType = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.EXERCISE_TYPE)
-            exerciseType?.let {
-                // Extract numeric code (ordinal) instead of string name for consistency
-                val ordinalMethod = it.javaClass.getMethod("ordinal")
-                val code = ordinalMethod.invoke(it) as? Int
-                code?.toString() ?: "Unknown"
-            } ?: "Unknown"
-        } catch (e: Exception) {
-            fileLogger.e(TAG, "Error extracting exercise type", e)
-            "Unknown"
-        }
-    }
-    
-    private fun extractDistance(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalDistance = 0.0
-            val sessions = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getDistanceMethod = sessionObj.javaClass.getMethod("getDistance")
-                            val distanceResult = getDistanceMethod.invoke(sessionObj)
-                            val distance = when (distanceResult) {
-                                is Double -> distanceResult
-                                is Float -> distanceResult.toDouble()
-                                is Number -> distanceResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalDistance += distance
-                        } catch (e: Exception) {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-            totalDistance.toFloat()
-        } catch (e: Exception) {
-            0f
-        }
-    }
-    
-    private fun extractCalories(exerciseData: HealthDataPoint): Float {
-        return try {
-            var totalCalories = 0.0
-            val sessions = exerciseData.getValue(com.samsung.android.sdk.health.data.request.DataType.ExerciseType.SESSIONS)
-            if (sessions is List<*>) {
-                sessions.forEach { session ->
-                    session?.let { sessionObj ->
-                        try {
-                            val getCaloriesMethod = sessionObj.javaClass.getMethod("getCalories")
-                            val caloriesResult = getCaloriesMethod.invoke(sessionObj)
-                            val calories = when (caloriesResult) {
-                                is Double -> caloriesResult
-                                is Float -> caloriesResult.toDouble()
-                                is Number -> caloriesResult.toDouble()
-                                else -> 0.0
-                            }
-                            totalCalories += calories
-                        } catch (e: Exception) {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-            totalCalories.toFloat()
-        } catch (e: Exception) {
-            0f
-        }
-    }
-    
     /**
      * Reset change tracking (force full sync on next run)
      */
     suspend fun resetChangeTracking() {
         withContext(Dispatchers.IO) {
             tokenDao.deleteToken(DATA_TYPE_KEY)
-            Log.d(TAG, "Change tracking reset - next sync will be full")
         }
     }
 }
