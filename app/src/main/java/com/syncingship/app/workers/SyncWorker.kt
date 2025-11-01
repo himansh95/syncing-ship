@@ -165,7 +165,10 @@ class SyncWorker(
             fileLogger.e(TAG, "Autonomous sync worker failed: ${e.message}", e)
             fileLogger.e(TAG, "Exception type: ${e::class.java.name}")
             fileLogger.e(TAG, "Stack trace:\n" + e.stackTrace.joinToString("\n"))
-            notificationHelper.showSyncFailureNotification("Sync failed: ${e.message}")
+            // Only log and return success, do not show notification or retry if job was cancelled
+            if (e.message?.contains("Job was cancelled") != true && e::class.java.name != "kotlinx.coroutines.JobCancellationException") {
+                notificationHelper.showSyncFailureNotification("Sync failed: ${e.message}")
+            }
             return@withContext Result.retry()
         }
     }

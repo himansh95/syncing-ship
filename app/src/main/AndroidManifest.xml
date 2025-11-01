@@ -34,19 +34,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".activity.StepActivity"
-            android:screenOrientation="portrait" />
-        <activity android:name=".activity.HeartRateActivity"
-            android:screenOrientation="portrait" />
-        <activity android:name=".activity.NutritionActivity"
-            android:screenOrientation="portrait" />
-        <activity android:name=".activity.SleepActivity"
-            android:screenOrientation="portrait" />
         <activity android:name=".activity.ExerciseActivity"
-            android:screenOrientation="portrait" />
-        <activity android:name=".activity.ChooseFoodActivity"
-            android:screenOrientation="portrait" />
-        <activity android:name=".activity.UpdateFoodActivity"
             android:screenOrientation="portrait" />
         <activity 
             android:name=".activity.StravaAuthActivity"
