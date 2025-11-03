@@ -115,6 +115,34 @@ class StravaAuthManager(context: Context) {
         }
     }
     
+    /**
+     * Properly deauthorize with Strava API and clear local tokens
+     * This is REQUIRED by Strava API guidelines
+     */
+    suspend fun deauthorize(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val accessToken = getAccessTokenSync()
+            if (accessToken != null) {
+                Log.d(TAG, "Deauthorizing with Strava API...")
+                val response = apiService.deauthorize(accessToken)
+                
+                if (response.isSuccessful) {
+                    Log.d(TAG, "✅ Successfully deauthorized with Strava")
+                } else {
+                    Log.w(TAG, "Deauthorize API call failed: ${response.code()}, but clearing local tokens anyway")
+                }
+            }
+            
+            // Clear local tokens regardless of API call result
+            clearTokens()
+            return@withContext true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during deauthorization, clearing local tokens anyway", e)
+            clearTokens()
+            return@withContext false
+        }
+    }
+    
     fun clearTokens() {
         prefs.edit().clear().apply()
         Log.d(TAG, "Tokens cleared")

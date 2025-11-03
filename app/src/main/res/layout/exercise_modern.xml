@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,6 +8,7 @@
     android:background="@color/background"
     tools:context=".activity.ExerciseActivity">
 
+    <!-- App Bar -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
         android:layout_width="match_parent"
@@ -23,6 +25,7 @@
             app:title="@string/exercise"
             app:titleTextColor="@color/on_surface" />
 
+        <!-- Date Navigation Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -38,6 +41,7 @@
                 android:gravity="center_vertical"
                 android:padding="@dimen/spacing_small">
 
+                <!-- Previous Day Button -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_previous_day"
                     style="@style/Widget.Material3.Button.IconButton"
@@ -49,8 +53,8 @@
                     app:iconGravity="textStart"
                     android:contentDescription="Previous day" />
 
+                <!-- Date Display -->
                 <LinearLayout
-                    android:id="@+id/layout_date_picker"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -59,7 +63,8 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:background="?attr/selectableItemBackground"
-                    android:padding="@dimen/spacing_small">
+                    android:padding="@dimen/spacing_small"
+                    android:id="@+id/layout_date_picker">
 
                     <TextView
                         android:id="@+id/tv_selected_date"
@@ -80,6 +85,7 @@
                         tools:text="Today" />
                 </LinearLayout>
 
+                <!-- Next Day Button -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_next_day"
                     style="@style/Widget.Material3.Button.IconButton"
@@ -94,6 +100,7 @@
         </com.google.android.material.card.MaterialCardView>
     </com.google.android.material.appbar.AppBarLayout>
 
+    <!-- Main Content -->
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -105,6 +112,7 @@
             android:orientation="vertical"
             android:padding="@dimen/spacing_medium">
 
+            <!-- Exercise Count Card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_exercise_count"
                 android:layout_width="match_parent"
@@ -159,6 +167,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Exercise List -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_exercise_list"
                 android:layout_width="match_parent"
@@ -166,6 +175,7 @@
                 android:clipToPadding="false"
                 tools:listitem="@layout/item_exercise" />
 
+            <!-- Empty State -->
             <LinearLayout
                 android:id="@+id/layout_empty_state"
                 android:layout_width="match_parent"
@@ -212,6 +222,7 @@
                     android:gravity="center" />
             </LinearLayout>
 
+            <!-- Loading State -->
             <LinearLayout
                 android:id="@+id/layout_loading"
                 android:layout_width="match_parent"

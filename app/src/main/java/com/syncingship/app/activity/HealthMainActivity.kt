@@ -44,15 +44,14 @@ class HealthMainActivity : AppCompatActivity() {
     private lateinit var healthMainViewModel: HealthMainViewModel
     private lateinit var uploadQueueViewModel: UploadQueueViewModel
     private lateinit var stravaAuthManager: StravaAuthManager
-    
-    // Views
+      // Views
     private lateinit var syncButton: com.google.android.material.floatingactionbutton.FloatingActionButton
     private lateinit var syncButtonText: TextView
     private lateinit var samsungHealthStatusIcon: ImageView
     private lateinit var samsungHealthStatusText: TextView
     private lateinit var stravaStatusIcon: ImageView
     private lateinit var stravaStatusText: TextView
-    private lateinit var connectStravaButton: Button
+    private lateinit var connectStravaButton: TextView
     private lateinit var totalSyncedText: TextView
     private lateinit var pendingQueueText: TextView
     private lateinit var lastSyncTimeText: TextView
@@ -267,37 +266,50 @@ class HealthMainActivity : AppCompatActivity() {
             else -> {
                 syncButtonText.text = getString(R.string.sync_now)            }
         }
-    }
-    
-    private fun updateConnectionStatus() {
-        // Samsung Health status (always connected if we got this far)
-        samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_online)
-        samsungHealthStatusText.text = "Connected"
-        samsungHealthStatusText.setTextColor(getColor(R.color.status_success))
-        
-        // Strava status
+    }    private fun updateConnectionStatus() {
+        // Samsung Health status - check permissions asynchronously
+        lifecycleScope.launch {
+            val isConnected = healthMainViewModel.isSamsungHealthConnected()
+            if (isConnected) {
+                samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_online)
+                samsungHealthStatusText.text = getString(R.string.status_connected)
+                samsungHealthStatusText.setTextColor(getColor(R.color.status_success))
+            } else {
+                samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_offline)
+                samsungHealthStatusText.text = getString(R.string.status_not_connected)
+                samsungHealthStatusText.setTextColor(getColor(R.color.status_error))
+            }
+        }        // Strava status - check authentication
         if (stravaAuthManager.isAuthenticated()) {
             stravaStatusIcon.setImageResource(android.R.drawable.presence_online)
-            stravaStatusText.text = "Connected"
+            stravaStatusText.text = getString(R.string.status_connected)
             stravaStatusText.setTextColor(getColor(R.color.status_success))
-            connectStravaButton.isVisible = false
+            // Show disconnect link when connected (small red text)
+            connectStravaButton.isVisible = true
+            connectStravaButton.text = getString(R.string.disconnect)
+            connectStravaButton.setTextColor(getColor(R.color.error))
         } else {
             stravaStatusIcon.setImageResource(android.R.drawable.presence_offline)
-            stravaStatusText.text = "Not Connected"
+            stravaStatusText.text = getString(R.string.status_not_connected)
             stravaStatusText.setTextColor(getColor(R.color.status_error))
+            // Show connect link when not connected (blue text)
             connectStravaButton.isVisible = true
+            connectStravaButton.text = getString(R.string.connect)
+            connectStravaButton.setTextColor(getColor(R.color.primary))
         }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.connect_samsung_health, menu)
         return super.onCreateOptionsMenu(menu)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+    }    override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.permission -> {
                 healthMainViewModel.connectToSamsungHealth(this)
+                // Update status after a short delay to allow permission dialog to complete
+                syncButton.postDelayed({
+                    updateConnectionStatus()
+                }, 500)
                 true
             }
             R.id.menu_view_logs -> {
@@ -336,14 +348,14 @@ class HealthMainActivity : AppCompatActivity() {
         updateConnectionStatus()
         // Ensure home is selected when returning to this activity
         bottomNavigation.selectedItemId = R.id.navigation_home
-    }
-
-    private fun collectResponse() {
+    }    private fun collectResponse() {
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 /**  Handle response of permission request */
                 healthMainViewModel.permissionResponse.collect { result -> 
                     if (result.first == AppConstants.SUCCESS) {
+                        // Update connection status when permissions are granted
+                        updateConnectionStatus()
                         launchRespectiveActivity(result.second)
                     } else if (result.first != AppConstants.WAITING) {
                         showToast(this@HealthMainActivity, result.first)
@@ -362,15 +374,22 @@ class HealthMainActivity : AppCompatActivity() {
             startActivity(intent)
         }
     }
-    
-    private fun showStravaDisconnectDialog() {
+      private fun showStravaDisconnectDialog() {
         AlertDialog.Builder(this)
             .setTitle("Disconnect Strava")
-            .setMessage("Are you sure you want to disconnect from Strava?")
+            .setMessage("Are you sure you want to disconnect from Strava? This will revoke access and you'll need to reconnect to sync activities.")
             .setPositiveButton("Disconnect") { _, _ ->
-                stravaAuthManager.clearTokens()
-                updateConnectionStatus()
-                showToast(this, "Disconnected from Strava")
+                // Properly deauthorize with Strava API
+                lifecycleScope.launch {
+                    val success = stravaAuthManager.deauthorize()
+                    if (success) {
+                        updateConnectionStatus()
+                        showToast(this@HealthMainActivity, "Successfully disconnected from Strava")
+                    } else {
+                        updateConnectionStatus()
+                        showToast(this@HealthMainActivity, "Disconnected (API call failed but local tokens cleared)")
+                    }
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()

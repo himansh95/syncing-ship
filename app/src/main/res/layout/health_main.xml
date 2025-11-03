@@ -128,25 +128,28 @@
                                     android:text="@string/strava"
                                     android:textColor="@color/on_surface"
                                     android:textSize="@dimen/text_size_body_large"
-                                    android:textStyle="bold" />
-
-                                <TextView
+                                    android:textStyle="bold" />                                <TextView
                                     android:id="@+id/tv_strava_status"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/status_not_connected"
                                     android:textColor="@color/on_surface_variant"
                                     android:textSize="@dimen/text_size_body_medium" />
-                            </LinearLayout>                            <Button
+                            </LinearLayout>                            <TextView
                                 android:id="@+id/btn_connect_strava"
-                                style="@style/Widget.SyncingShip.Button.Secondary"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/connect"
-                                android:textSize="@dimen/text_size_label"
-                                android:minWidth="0dp"
-                                android:paddingStart="@dimen/spacing_medium"
-                                android:paddingEnd="@dimen/spacing_medium" />
+                                android:textColor="@color/primary"
+                                android:textSize="@dimen/text_size_body_small"
+                                android:textStyle="bold"
+                                android:paddingStart="@dimen/spacing_small"
+                                android:paddingEnd="@dimen/spacing_small"
+                                android:paddingTop="@dimen/spacing_xs"
+                                android:paddingBottom="@dimen/spacing_xs"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:background="?attr/selectableItemBackground" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

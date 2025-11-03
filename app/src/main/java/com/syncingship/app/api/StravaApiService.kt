@@ -25,6 +25,12 @@ interface StravaApiService {
         @Field("grant_type") grantType: String = "refresh_token"
     ): Response<StravaTokenResponse>
     
+    @FormUrlEncoded
+    @POST("oauth/deauthorize")
+    suspend fun deauthorize(
+        @Field("access_token") accessToken: String
+    ): Response<DeauthorizeResponse>
+    
     @Multipart
     @POST("api/v3/uploads")
     suspend fun uploadActivity(
@@ -71,4 +77,8 @@ data class StravaActivityResponse(
     val id: Long,
     val name: String?,
     val hide_from_home: Boolean?
+)
+
+data class DeauthorizeResponse(
+    val access_token: String?
 )

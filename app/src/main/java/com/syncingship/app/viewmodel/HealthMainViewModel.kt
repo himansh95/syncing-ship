@@ -74,18 +74,11 @@ class HealthMainViewModel(private val healthDataStore: HealthDataStore) :
                 }
             }
         }
-    }
-
-    // Permissions for all data types accessed in this application
+    }    // Permissions for all data types accessed in this application
     fun connectToSamsungHealth(context: Context) {
         val permSet = setOf(
-            Permission.of(DataTypes.STEPS, AccessType.READ),
-            Permission.of(DataTypes.SLEEP, AccessType.READ),
-            Permission.of(DataTypes.BLOOD_OXYGEN, AccessType.READ),
-            Permission.of(DataTypes.SKIN_TEMPERATURE, AccessType.READ),
-            Permission.of(DataTypes.NUTRITION, AccessType.READ),
-            Permission.of(DataTypes.HEART_RATE, AccessType.READ),
-            Permission.of(DataTypes.NUTRITION, AccessType.WRITE)
+            Permission.of(DataTypes.EXERCISE, AccessType.READ),
+            Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
         )
         viewModelScope.launch(Dispatchers.IO + exceptionHandler) {
             healthDataStore.requestPermissions(permSet, context as Activity)
@@ -96,14 +89,34 @@ class HealthMainViewModel(private val healthDataStore: HealthDataStore) :
         viewModelScope.launch {
             _permissionResponse.emit(Pair(AppConstants.WAITING, -1))
         }
-    }
-
-    fun setDefaultValueToExceptionResponse()
+    }    fun setDefaultValueToExceptionResponse()
     {
         _exceptionResponse.value = Throwable("Default")
+    }    /**
+     * Check if Samsung Health permissions are already granted
+     * Returns true if all required permissions are granted
+     */
+    suspend fun isSamsungHealthConnected(): Boolean {
+        val permSet = setOf(
+            Permission.of(DataTypes.EXERCISE, AccessType.READ),
+            Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
+        )
+        return try {
+            val grantedPermissions = withContext(Dispatchers.IO) {
+                healthDataStore.getGrantedPermissions(permSet)
+            }
+            val isConnected = grantedPermissions.containsAll(permSet)
+            Log.d(TAG, "Samsung Health connection check: granted=${grantedPermissions.size}/${permSet.size}, connected=$isConnected")
+            Log.d(TAG, "Requested permissions: $permSet")
+            Log.d(TAG, "Granted permissions: $grantedPermissions")
+            isConnected
+        } catch (e: Exception) {
+            Log.e(TAG, "Error checking Samsung Health permissions", e)
+            false
+        }
     }
 
     companion object {
-        private const val TAG = "[HTK]HealthDiaryViewModel"
+        private const val TAG = "[HTK]HealthMainViewModel"
     }
 }
