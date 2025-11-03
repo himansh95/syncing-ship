@@ -1,19 +1,23 @@
 package com.syncingship.app.activity
 
 import android.os.Bundle
-import android.view.MenuItem
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.syncingship.app.R
 import com.syncingship.app.utils.SyncPreferences
+import com.syncingship.app.workers.SyncWorker
 
 class SettingsActivity : AppCompatActivity() {
     
     private lateinit var syncPreferences: SyncPreferences
+    private lateinit var toolbar: MaterialToolbar
+    private lateinit var switchAutoSync: SwitchMaterial
     private lateinit var tvWalkDistance: TextView
     private lateinit var tvCycleDistance: TextView
     
@@ -21,16 +25,17 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         
-        // Setup toolbar
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Settings"
-        
         // Initialize preferences
         syncPreferences = SyncPreferences(this)
         
         // Find views
-        tvWalkDistance = findViewById(R.id.tv_walk_distance)
-        tvCycleDistance = findViewById(R.id.tv_cycle_distance)
+        initializeViews()
+        
+        // Setup toolbar
+        setupToolbar()
+        
+        // Setup auto-sync toggle
+        setupAutoSyncToggle()
         
         // Setup click listeners
         findViewById<LinearLayout>(R.id.layout_walk_distance).setOnClickListener {
@@ -60,13 +65,44 @@ class SettingsActivity : AppCompatActivity() {
         updateCycleDistanceDisplay()
     }
     
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                finish()
-                true
+    private fun initializeViews() {
+        toolbar = findViewById(R.id.toolbar)
+        switchAutoSync = findViewById(R.id.switch_auto_sync)
+        tvWalkDistance = findViewById(R.id.tv_walk_distance)
+        tvCycleDistance = findViewById(R.id.tv_cycle_distance)
+    }
+    
+    private fun setupToolbar() {
+        setSupportActionBar(toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        toolbar.setNavigationOnClickListener {
+            finish()
+        }
+    }
+    
+    private fun setupAutoSyncToggle() {
+        // Set initial state
+        switchAutoSync.isChecked = syncPreferences.isAutoSyncEnabled
+        
+        // Handle toggle changes
+        switchAutoSync.setOnCheckedChangeListener { _, isChecked ->
+            syncPreferences.isAutoSyncEnabled = isChecked
+            
+            if (isChecked) {
+                // Schedule background sync
+                SyncWorker.schedule(this)
+                Toast.makeText(
+                    this,
+                    "Auto-sync enabled. New activities will sync automatically.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Auto-sync disabled. You can still sync manually.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            else -> super.onOptionsItemSelected(item)
         }
     }
     

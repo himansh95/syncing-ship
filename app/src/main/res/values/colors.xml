@@ -1,34 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ship/Ocean themed colors - Light theme only -->
-    <color name="ocean_blue_light">#FF2196F3</color>
-    <color name="ocean_blue">#FF1976D2</color>
-    <color name="ocean_blue_dark">#FF1565C0</color>
-    <color name="ship_white">#FFFFFFFF</color>
-    <color name="sail_cream">#FFF8F9FA</color>
-    <color name="rope_brown">#FF8D6E63</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <!-- Modern Color Scheme - Syncing Ship Redesign -->
+    
+    <!-- Primary Colors (Modern Purple/Blue) -->
+    <color name="primary">#6C63FF</color>
+    <color name="primary_variant">#5850E6</color>
+    <color name="primary_light">#8A84FF</color>
+    <color name="on_primary">#FFFFFF</color>
+    
+    <!-- Secondary Colors (Strava Orange) -->
+    <color name="secondary">#FC4C02</color>
+    <color name="secondary_variant">#E54400</color>
+    <color name="on_secondary">#FFFFFF</color>
+    
+    <!-- Status Colors -->
+    <color name="status_success">#10B981</color>
+    <color name="status_warning">#F59E0B</color>
+    <color name="status_error">#EF4444</color>
+    <color name="status_info">#3B82F6</color>
+    
+    <!-- Background Colors -->
+    <color name="background">#F8F9FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#F1F3F5</color>
+    <color name="primary_container">#EDE9FF</color>
+    
+    <!-- Text Colors -->
+    <color name="on_surface">#1F2937</color>
+    <color name="on_surface_variant">#6B7280</color>
+    <color name="on_background">#1F2937</color>
+    <color name="on_primary_container">#3F3B6C</color>
+    
+    <!-- Divider & Borders -->
+    <color name="divider">#E5E7EB</color>
+    <color name="outline">#D1D5DB</color>
+    <color name="outline_variant">#E5E7EB</color>
+    
+    <!-- Basic Colors (for compatibility) -->
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="silver">#9CA3AF</color>
+    
+    <!-- Status Badge Background (15% opacity) -->
+    <color name="status_success_bg">#1A10B981</color>
+    <color name="status_warning_bg">#1AF59E0B</color>
+    <color name="status_error_bg">#1AEF4444</color>
+    <color name="status_info_bg">#1A3B82F6</color>
+    
+    <!-- Gradient Colors (for drawable use) -->
+    <color name="gradient_start">#6C63FF</color>
+    <color name="gradient_end">#FC4C02</color>
+    
+    <!-- Legacy color mappings for backward compatibility -->
+    <color name="white_smoke">#F8F9FA</color>
     <color name="purple_200">#FFBB86FC</color>
     <color name="purple_500">#FF6200EE</color>
     <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="white_smoke">#F5F5F5</color>
-    <color name="silver">#C0C0C0</color>
-    <color name="grey">#7F7F7F</color>
-    <color name="white_bar">#00000000</color>
-    <color name="black_text">#000000</color>
-    <color name="blue_mid">#4A7EBB</color>
-    <color name="primary">#1976D2</color> <!-- Modern blue -->
-    <color name="primary_dark">#1565C0</color>
-    <color name="accent">#FF9800</color> <!-- Orange accent -->
-    <color name="success">#43A047</color>
-    <color name="error">#E53935</color>
-    <color name="pending">#FBC02D</color>
-    <color name="cardBackground">#FFF8F9FA</color>
-    <color name="colorAccent">#FF9800</color>
-    <color name="textPrimary">#1565C0</color>
-    <color name="textSecondary">#7F7F7F</color>
-    <color name="statusSuccess">#43A047</color>
+    
+    <!-- Aliases for layout compatibility -->
+    <color name="success">@color/status_success</color>
+    <color name="warning">@color/status_warning</color>
+    <color name="error">@color/status_error</color>
+    <color name="info">@color/status_info</color>
 </resources>

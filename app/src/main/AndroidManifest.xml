@@ -35,7 +35,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".activity.ExerciseActivity"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.SyncingShip.NoActionBar" />
         <activity 
             android:name=".activity.StravaAuthActivity"
             android:exported="true"
@@ -57,7 +58,13 @@
         <activity 
             android:name=".activity.SettingsActivity"
             android:screenOrientation="portrait"
-            android:label="Settings" />
+            android:label="Settings"
+            android:theme="@style/Theme.SyncingShip.NoActionBar" />
+        <activity 
+            android:name=".activity.QueueActivity"
+            android:screenOrientation="portrait"
+            android:label="Upload Queue"
+            android:theme="@style/Theme.SyncingShip.NoActionBar" />
     </application>
 
 </manifest>

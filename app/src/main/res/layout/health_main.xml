@@ -1,90 +1,399 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2024 Samsung Electronics Co., Ltd. All rights reserved -->
 <layout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <RelativeLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@color/white_smoke"
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/background"
         tools:context=".activity.HealthMainActivity">
 
-        <LinearLayout
+        <!-- Main ScrollView Content -->
+        <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="@dimen/padding">
-
-            <androidx.cardview.widget.CardView
-                android:id="@+id/cv_exercise"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:paddingBottom="80dp"
+            android:clipToPadding="false">            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="@dimen/card_view_radius">
-
-                <LinearLayout
-                    android:id="@+id/bt_exercise"
+                android:orientation="vertical"
+                android:paddingTop="@dimen/spacing_medium">                <!-- Connection Status Card -->
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_margin="@dimen/main_layout_margin"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:layout_marginEnd="@dimen/spacing_medium"
+                    android:layout_marginTop="@dimen/spacing_medium"
+                    android:layout_marginBottom="@dimen/spacing_medium"
+                    app:cardCornerRadius="@dimen/card_corner_radius"
+                    app:cardElevation="@dimen/card_elevation"
+                    app:cardBackgroundColor="@color/surface">
 
-                    <ImageView
-                        android:layout_width="@dimen/image_layout_width"
-                        android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/ic_exercise" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/spacing_large">
 
-                    <TextView
+                        <!-- Card Title -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/connection_status"
+                            android:textColor="@color/on_surface"
+                            android:textSize="@dimen/text_size_headline_medium"
+                            android:textStyle="bold"
+                            android:layout_marginBottom="@dimen/spacing_medium" />
+
+                        <!-- Samsung Health Status -->
+                        <LinearLayout
+                            android:id="@+id/samsung_health_status"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:padding="@dimen/spacing_small"
+                            android:background="@drawable/card_background"
+                            android:layout_marginBottom="@dimen/spacing_small">
+
+                            <ImageView
+                                android:id="@+id/samsung_health_icon"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:src="@drawable/ic_exercise"
+                                app:tint="@color/primary" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:layout_marginStart="@dimen/spacing_medium">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/samsung_health"
+                                    android:textColor="@color/on_surface"
+                                    android:textSize="@dimen/text_size_body_large"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_samsung_health_status"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/status_connected"
+                                    android:textColor="@color/on_surface_variant"
+                                    android:textSize="@dimen/text_size_body_medium" />
+                            </LinearLayout>
+
+                            <ImageView
+                                android:id="@+id/samsung_health_check"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:src="@drawable/ic_check"
+                                app:tint="@color/success" />
+                        </LinearLayout>
+
+                        <!-- Strava Status / Connect Button -->
+                        <LinearLayout
+                            android:id="@+id/strava_status_container"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:padding="@dimen/spacing_small"
+                            android:background="@drawable/card_background">
+
+                            <ImageView
+                                android:id="@+id/strava_icon"
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:src="@drawable/ic_strava"
+                                app:tint="@color/secondary" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:layout_marginStart="@dimen/spacing_medium">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/strava"
+                                    android:textColor="@color/on_surface"
+                                    android:textSize="@dimen/text_size_body_large"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_strava_status"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/status_not_connected"
+                                    android:textColor="@color/on_surface_variant"
+                                    android:textSize="@dimen/text_size_body_medium" />
+                            </LinearLayout>                            <Button
+                                android:id="@+id/btn_connect_strava"
+                                style="@style/Widget.SyncingShip.Button.Secondary"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/connect"
+                                android:textSize="@dimen/text_size_label"
+                                android:minWidth="0dp"
+                                android:paddingStart="@dimen/spacing_medium"
+                                android:paddingEnd="@dimen/spacing_medium" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Sync Statistics Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:layout_marginEnd="@dimen/spacing_medium"
+                    android:layout_marginTop="@dimen/spacing_medium"
+                    app:cardCornerRadius="@dimen/card_corner_radius"
+                    app:cardElevation="@dimen/card_elevation"
+                    app:cardBackgroundColor="@color/surface">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/spacing_large">
+
+                        <!-- Card Title -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sync_statistics"
+                            android:textColor="@color/on_surface"
+                            android:textSize="@dimen/text_size_headline_medium"
+                            android:textStyle="bold"
+                            android:layout_marginBottom="@dimen/spacing_medium" />
+
+                        <!-- Stats Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:weightSum="3">
+
+                            <!-- Total Synced -->
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:gravity="center"
+                                android:padding="@dimen/spacing_small">
+
+                                <TextView
+                                    android:id="@+id/tv_total_synced"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="0"
+                                    android:textColor="@color/success"
+                                    android:textSize="@dimen/text_size_stat_number"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/synced"
+                                    android:textColor="@color/on_surface_variant"
+                                    android:textSize="@dimen/text_size_body_small"
+                                    android:layout_marginTop="@dimen/spacing_xs" />
+                            </LinearLayout>
+
+                            <!-- Pending -->
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:gravity="center"
+                                android:padding="@dimen/spacing_small">
+
+                                <TextView
+                                    android:id="@+id/tv_pending_count"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="0"
+                                    android:textColor="@color/warning"
+                                    android:textSize="@dimen/text_size_stat_number"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/pending"
+                                    android:textColor="@color/on_surface_variant"
+                                    android:textSize="@dimen/text_size_body_small"
+                                    android:layout_marginTop="@dimen/spacing_xs" />
+                            </LinearLayout>
+
+                            <!-- Last Sync -->
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:gravity="center"
+                                android:padding="@dimen/spacing_small">
+
+                                <ImageView
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:src="@drawable/ic_sync"
+                                    app:tint="@color/info" />
+
+                                <TextView
+                                    android:id="@+id/tv_last_sync"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/never"
+                                    android:textColor="@color/on_surface_variant"
+                                    android:textSize="@dimen/text_size_body_small"
+                                    android:layout_marginTop="@dimen/spacing_xs"
+                                    android:gravity="center" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Sync Control Section -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:padding="@dimen/spacing_large">
+
+                    <!-- Large Sync Button -->
+                    <com.google.android.material.floatingactionbutton.FloatingActionButton
+                        android:id="@+id/fab_sync"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/layout_margin_start"
-                        android:text="@string/exercise"
-                        android:textSize="@dimen/text_size"
-                        android:textStyle="bold" />
+                        android:src="@drawable/ic_sync"
+                        app:fabSize="normal"
+                        app:tint="@color/white"
+                        app:backgroundTint="@color/primary"
+                        app:elevation="@dimen/card_elevation"
+                        android:contentDescription="@string/sync_now" />
+
+                    <TextView
+                        android:id="@+id/tv_sync_status"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/sync_now"                        android:textColor="@color/primary"
+                        android:textSize="@dimen/text_size_body_large"
+                        android:textStyle="bold"
+                        android:layout_marginTop="@dimen/spacing_small" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
 
-            <!-- Strava Connect Button -->
-            <Button
-                android:id="@+id/btn_connect_strava"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/card_view_margin_top"
-                android:text="@string/connect_strava"
-                android:backgroundTint="@android:color/holo_orange_dark"
-                android:textColor="@android:color/white"
-                android:textStyle="bold" />
-        </LinearLayout>
+                <!-- Recent Activity Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/card_recent_activity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_medium"
+                    android:layout_marginEnd="@dimen/spacing_medium"
+                    android:layout_marginBottom="@dimen/spacing_medium"
+                    app:cardCornerRadius="@dimen/card_corner_radius"
+                    app:cardElevation="@dimen/card_elevation"
+                    app:cardBackgroundColor="@color/surface">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:layout_marginBottom="@dimen/layout_margin_bottom"
-            android:layout_alignParentBottom="true">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/spacing_large">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textStyle="bold"
-                android:text="@string/version" />
+                        <!-- Header with View All -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_marginBottom="@dimen/spacing_medium">
 
-            <TextView
-                android:id="@+id/version_value"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textStyle="bold"
-                android:layout_marginStart="@dimen/margin_start"
-                android:layout_marginEnd="@dimen/layout_margin_end" />
-        </LinearLayout>
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/recent_activity"
+                                android:textColor="@color/on_surface"
+                                android:textSize="@dimen/text_size_headline_medium"
+                                android:textStyle="bold" />
 
-        <!-- Bottom Navigation -->
+                            <TextView
+                                android:id="@+id/tv_view_all_queue"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/view_all"
+                                android:textColor="@color/primary"
+                                android:textSize="@dimen/text_size_body_medium"
+                                android:textStyle="bold"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:padding="@dimen/spacing_small" />
+                        </LinearLayout>
+
+                        <!-- Recent Activity List -->
+                        <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/rv_recent_activity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:nestedScrollingEnabled="false"
+                            tools:listitem="@layout/item_recent_activity"
+                            tools:itemCount="3" />
+
+                        <!-- Empty State -->
+                        <LinearLayout
+                            android:id="@+id/empty_recent_activity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:gravity="center"
+                            android:padding="@dimen/spacing_xl"
+                            android:visibility="gone">
+
+                            <ImageView
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:src="@drawable/ic_empty"
+                                android:alpha="0.5"
+                                app:tint="@color/on_surface_variant" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/no_recent_activity"
+                                android:textColor="@color/on_surface_variant"
+                                android:textSize="@dimen/text_size_body_medium"
+                                android:layout_marginTop="@dimen/spacing_small" />
+                        </LinearLayout>
+                    </LinearLayout>                </com.google.android.material.card.MaterialCardView>
+
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>        <!-- Bottom Navigation -->
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottom_navigation"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:background="@color/white"
+            android:layout_height="wrap_content"            android:layout_gravity="bottom"
+            android:background="@color/surface"
+            app:elevation="8dp"
+            app:labelVisibilityMode="labeled"
+            app:itemIconTint="@color/primary"
+            app:itemTextColor="@color/on_surface"
+            app:itemIconSize="24dp"
             app:menu="@menu/bottom_nav_menu" />
-    </RelativeLayout>
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

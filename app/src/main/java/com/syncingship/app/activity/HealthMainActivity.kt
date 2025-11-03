@@ -6,7 +6,6 @@ package com.syncingship.app.activity
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.Menu
@@ -15,38 +14,58 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncingship.app.R
-import com.syncingship.app.databinding.HealthMainBinding
 import com.syncingship.app.utils.AppConstants
 import com.syncingship.app.utils.StravaAuthManager
 import com.syncingship.app.utils.resolveException
 import com.syncingship.app.utils.showToast
 import com.syncingship.app.viewmodel.HealthMainViewModel
 import com.syncingship.app.viewmodel.HealthViewModelFactory
-import com.samsung.android.sdk.health.data.helper.SdkVersion
+import com.syncingship.app.viewmodel.UploadQueueViewModel
+import com.syncingship.app.workers.SyncWorker
 import com.samsung.android.sdk.health.data.permission.AccessType
 import com.samsung.android.sdk.health.data.permission.Permission
 import com.samsung.android.sdk.health.data.request.DataTypes
 import kotlinx.coroutines.launch
-import com.syncingship.app.activity.ExerciseActivity
-import com.syncingship.app.activity.StravaAuthActivity
+import android.widget.*
+import androidx.cardview.widget.CardView
+import androidx.core.view.isVisible
+import com.syncingship.app.adapters.RecentActivityAdapter
+import java.text.SimpleDateFormat
+import java.util.*
 
-class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
+class HealthMainActivity : AppCompatActivity() {
     
     private lateinit var healthMainViewModel: HealthMainViewModel
+    private lateinit var uploadQueueViewModel: UploadQueueViewModel
     private lateinit var stravaAuthManager: StravaAuthManager
-    private lateinit var binding: HealthMainBinding
+    
+    // Views
+    private lateinit var syncButton: com.google.android.material.floatingactionbutton.FloatingActionButton
+    private lateinit var syncButtonText: TextView
+    private lateinit var samsungHealthStatusIcon: ImageView
+    private lateinit var samsungHealthStatusText: TextView
+    private lateinit var stravaStatusIcon: ImageView
+    private lateinit var stravaStatusText: TextView
+    private lateinit var connectStravaButton: Button
+    private lateinit var totalSyncedText: TextView
+    private lateinit var pendingQueueText: TextView
+    private lateinit var lastSyncTimeText: TextView
+    private lateinit var recentActivityRecycler: androidx.recyclerview.widget.RecyclerView
+    private lateinit var emptyStateLayout: LinearLayout
+    private lateinit var viewQueueButton: TextView
+    private lateinit var bottomNavigation: com.google.android.material.bottomnavigation.BottomNavigationView
+    private lateinit var recentActivityAdapter: RecentActivityAdapter
 
     companion object {
-        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
+        private const val TAG = "HealthMainActivity"
     }
-    
-    // Register notification permission launcher
+      // Register notification permission launcher
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
@@ -57,9 +76,10 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
             showToast(this, "Notification permission is required for sync updates")
         }
     }
-
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.health_main)
 
         stravaAuthManager = StravaAuthManager(this)
         
@@ -67,42 +87,206 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         requestNotificationPermission()
 
         try {
-            // Try to create HealthMainViewModel with proper error handling
+            // Initialize ViewModels
             healthMainViewModel = ViewModelProvider(
                 this, HealthViewModelFactory(this)
             )[HealthMainViewModel::class.java]
-            android.util.Log.d("HealthMainActivity", "Samsung Health SDK initialized successfully")
+            uploadQueueViewModel = UploadQueueViewModel(this)
+            android.util.Log.d(TAG, "ViewModels initialized successfully")
         } catch (e: Exception) {
-            android.util.Log.e("HealthMainActivity", "Failed to initialize Samsung Health SDK", e)
-            showToast(this, "Samsung Health SDK initialization failed: ${e.message}")
+            android.util.Log.e(TAG, "Failed to initialize ViewModels", e)
+            showToast(this, "Initialization failed: ${e.message}")
             return
         }
         
-        /**  Initialize OnClickListener on Exercise button and set sdk version */
-        binding = DataBindingUtil
-            .setContentView<HealthMainBinding>(this, R.layout.health_main)
-            .apply {
-                cvExercise.setOnClickListener(this@HealthMainActivity)
-                btnConnectStrava.setOnClickListener(this@HealthMainActivity)
-                versionValue.text = SdkVersion.getVersionName()
+        // Initialize views
+        initializeViews()
+        
+        // Setup click listeners
+        setupClickListeners()
+        
+        // Setup observers
+        setupObservers()
+        
+        // Update UI with initial state
+        updateConnectionStatus()
+          // Collect exception responses
+        collectResponse()
+    }
+    
+    private fun initializeViews() {
+        // Sync button and status
+        syncButton = findViewById(R.id.fab_sync)
+        syncButtonText = findViewById(R.id.tv_sync_status)
+        // syncButtonIcon not in layout - we'll handle without it
+        // statusBadge not in layout - we'll use sync status text instead
+        
+        // Connection status
+        samsungHealthStatusIcon = findViewById(R.id.samsung_health_icon)
+        samsungHealthStatusText = findViewById(R.id.tv_samsung_health_status)
+        stravaStatusIcon = findViewById(R.id.strava_icon)
+        stravaStatusText = findViewById(R.id.tv_strava_status)
+        // stravaAthleteCard not in layout - we'll skip this
+        // stravaAthleteNameText not in layout - we'll skip this
+        connectStravaButton = findViewById(R.id.btn_connect_strava)
+          // Statistics
+        totalSyncedText = findViewById(R.id.tv_total_synced)
+        pendingQueueText = findViewById(R.id.tv_pending_count)
+        lastSyncTimeText = findViewById(R.id.tv_last_sync)        // Recent activity
+        recentActivityRecycler = findViewById(R.id.rv_recent_activity)
+        emptyStateLayout = findViewById(R.id.empty_recent_activity)
+        
+        // Navigation buttons
+        viewQueueButton = findViewById(R.id.tv_view_all_queue)
+        bottomNavigation = findViewById(R.id.bottom_navigation)
+          // Setup RecyclerView with adapter
+        recentActivityAdapter = RecentActivityAdapter()
+        recentActivityRecycler.layoutManager = LinearLayoutManager(this)
+        recentActivityRecycler.adapter = recentActivityAdapter
+    }
+    
+    private fun setupClickListeners() {
+        syncButton.setOnClickListener {
+            handleSyncButtonClick()
+        }
+        
+        connectStravaButton.setOnClickListener {
+            if (stravaAuthManager.isAuthenticated()) {
+                showStravaDisconnectDialog()            } else {
+                startActivity(Intent(this, StravaAuthActivity::class.java))
             }
-
-        updateStravaButtonText()
-
-        /** Show toast on exception occurrence **/
-
+        }
+        
+        viewQueueButton.setOnClickListener {
+            startActivity(Intent(this, QueueActivity::class.java))
+        }
+        
+        // Bottom Navigation
+        bottomNavigation.selectedItemId = R.id.navigation_home
+        bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.navigation_home -> {
+                    // Already on home, do nothing
+                    true
+                }
+                R.id.navigation_history -> {
+                    val permSet = mutableSetOf(
+                        Permission.of(DataTypes.EXERCISE, AccessType.READ),
+                        Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
+                    )
+                    healthMainViewModel.checkForPermission(
+                        this,
+                        permSet,
+                        AppConstants.EXERCISE_ACTIVITY
+                    )
+                    true
+                }
+                R.id.navigation_settings -> {
+                    startActivity(Intent(this, SettingsActivity::class.java))
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+    
+    private fun setupObservers() {
+        // Observe pending count
+        uploadQueueViewModel.pendingCount.observe(this) { count ->
+            pendingQueueText.text = count?.toString() ?: "0"
+            updateStatusBadge(count ?: 0)
+        }
+          // Observe all uploads for statistics
+        uploadQueueViewModel.allUploads.observe(this) { uploads ->
+            val successCount = uploads?.count { it.status == com.syncingship.app.database.UploadStatus.SUCCESS } ?: 0
+            totalSyncedText.text = successCount.toString()
+            
+            // Update last sync time
+            val lastSuccess = uploads?.filter { it.status == com.syncingship.app.database.UploadStatus.SUCCESS }
+                ?.maxByOrNull { it.createdAt }
+            if (lastSuccess != null) {
+                val formatter = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault())
+                lastSyncTimeText.text = formatter.format(Date(lastSuccess.createdAt))
+            } else {
+                lastSyncTimeText.text = "Never"
+            }
+            
+            // Show/hide empty state
+            emptyStateLayout.isVisible = uploads.isNullOrEmpty()
+            recentActivityRecycler.isVisible = !uploads.isNullOrEmpty()
+            
+            // Submit data to adapter (show most recent first, limit to 5 items)
+            if (!uploads.isNullOrEmpty()) {
+                val recentItems = uploads
+                    .sortedByDescending { it.createdAt }
+                    .take(5)
+                recentActivityAdapter.submitList(recentItems)
+            } else {
+                recentActivityAdapter.submitList(emptyList())
+            }
+        }
+        
+        // Handle exception responses
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 healthMainViewModel.exceptionResponse.collect { exception ->
-                    if(exception.message!! != "Default"){
+                    if(exception.message != "Default") {
                         showToast(this@HealthMainActivity, exception.message!!)
                         resolveException(exception, this@HealthMainActivity)
                     }
                 }
-            }
+            }        }
+    }
+    
+    private fun handleSyncButtonClick() {
+        // Check permissions first
+        if (!stravaAuthManager.isAuthenticated()) {
+            showToast(this, "Please connect to Strava first")
+            return
         }
-
-        collectResponse()
+        
+        // Show syncing state
+        syncButtonText.text = "Syncing..."
+        syncButton.isEnabled = false
+        
+        // Trigger sync
+        SyncWorker.scheduleImmediately(this)
+        
+        // Reset button after delay
+        syncButton.postDelayed({
+            syncButtonText.text = getString(R.string.sync_now)
+            syncButton.isEnabled = true        }, 2000)
+    }
+    
+    private fun updateStatusBadge(pendingCount: Int) {
+        // Status badge not in layout - using sync status text instead
+        when {
+            pendingCount > 0 -> {
+                syncButtonText.text = "Pending ($pendingCount)"
+            }
+            else -> {
+                syncButtonText.text = getString(R.string.sync_now)            }
+        }
+    }
+    
+    private fun updateConnectionStatus() {
+        // Samsung Health status (always connected if we got this far)
+        samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_online)
+        samsungHealthStatusText.text = "Connected"
+        samsungHealthStatusText.setTextColor(getColor(R.color.status_success))
+        
+        // Strava status
+        if (stravaAuthManager.isAuthenticated()) {
+            stravaStatusIcon.setImageResource(android.R.drawable.presence_online)
+            stravaStatusText.text = "Connected"
+            stravaStatusText.setTextColor(getColor(R.color.status_success))
+            connectStravaButton.isVisible = false
+        } else {
+            stravaStatusIcon.setImageResource(android.R.drawable.presence_offline)
+            stravaStatusText.text = "Not Connected"
+            stravaStatusText.setTextColor(getColor(R.color.status_error))
+            connectStravaButton.isVisible = true
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -147,30 +331,11 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
     override fun onStop() {
         super.onStop()
         healthMainViewModel.setDefaultValueToExceptionResponse()
-    }
-
-    override fun onResume() {
+    }    override fun onResume() {
         super.onResume()
-        updateStravaButtonText()
-    }
-
-    override fun onClick(view: View?) {
-        when (view?.id) {
-            R.id.cv_exercise -> {
-                val permSet = mutableSetOf(
-                    Permission.of(DataTypes.EXERCISE, AccessType.READ),
-                    Permission.of(DataTypes.EXERCISE_LOCATION, AccessType.READ)
-                )
-                healthMainViewModel.checkForPermission(
-                    this,
-                    permSet,
-                    AppConstants.EXERCISE_ACTIVITY
-                )
-            }
-            R.id.btn_connect_strava -> {
-                handleStravaConnect()
-            }
-        }
+        updateConnectionStatus()
+        // Ensure home is selected when returning to this activity
+        bottomNavigation.selectedItemId = R.id.navigation_home
     }
 
     private fun collectResponse() {
@@ -185,10 +350,9 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
                     }
                     healthMainViewModel.resetPermissionResponse()
                 }
-            }
-        }
+            }        }
     }
-
+    
     private fun launchRespectiveActivity(activityId: Int) {
         val intent = when (activityId) {
             AppConstants.EXERCISE_ACTIVITY -> Intent(this, ExerciseActivity::class.java)
@@ -199,40 +363,17 @@ class HealthMainActivity : AppCompatActivity(), View.OnClickListener {
         }
     }
     
-    private fun handleStravaConnect() {
-        if (stravaAuthManager.isAuthenticated()) {
-            // Show disconnect dialog
-            showStravaDisconnectDialog()
-        } else {
-            // Start authentication
-            val intent = Intent(this, StravaAuthActivity::class.java)
-            startActivity(intent)
-        }
-    }
-    
     private fun showStravaDisconnectDialog() {
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle("Disconnect Strava")
             .setMessage("Are you sure you want to disconnect from Strava?")
             .setPositiveButton("Disconnect") { _, _ ->
                 stravaAuthManager.clearTokens()
-                updateStravaButtonText()
-                showToast(this, getString(R.string.strava_disconnected))
+                updateConnectionStatus()
+                showToast(this, "Disconnected from Strava")
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-    
-    private fun updateStravaButtonText() {
-        if (stravaAuthManager.isAuthenticated()) {
-            binding.btnConnectStrava.text = getString(R.string.strava_connected)
-            binding.btnConnectStrava.backgroundTintList = 
-                android.content.res.ColorStateList.valueOf(getColor(android.R.color.holo_green_dark))
-        } else {
-            binding.btnConnectStrava.text = getString(R.string.connect_strava)
-            binding.btnConnectStrava.backgroundTintList = 
-                android.content.res.ColorStateList.valueOf(getColor(android.R.color.holo_orange_dark))
-        }
     }
 
     /**

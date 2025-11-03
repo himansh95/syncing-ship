@@ -1,12 +1,87 @@
 <resources>
+    <!-- App Name -->
     <string name="app_name">Syncing Ship</string>
+    <string name="app_tagline">Samsung Health → Strava</string>
+    
+    <!-- Main Activity -->
+    <string name="sync_now">Sync Now</string>
+    <string name="syncing">Syncing…</string>
+    <string name="synced">Synced</string>
+    <string name="auto_sync">Auto-Sync</string>
+    <string name="auto_sync_description">Automatically sync new exercises every 30 minutes</string>
+    <string name="connection_status">Connection Status</string>
+    <string name="samsung_health">Samsung Health</string>
+    <string name="strava">Strava</string>
+    <string name="connected">Connected</string>
+    <string name="not_connected">Not Connected</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="sync_statistics">Sync Statistics</string>
+    <string name="total_synced">Total Synced</string>
+    <string name="pending_queue">Pending Queue</string>
+    <string name="last_sync">Last Sync</string>
+    <string name="recent_activity">Recent Activity</string>
+    <string name="view_all">View All</string>
+    <string name="view_queue">View Queue</string>
+    <string name="browse_history">Browse History</string>
+    <string name="settings">Settings</string>
+    <string name="view_logs">View Logs</string>
+    
+    <!-- Queue Activity -->
+    <string name="upload_queue">Upload Queue</string>
+    <string name="filter_all">All</string>
+    <string name="filter_pending">Pending</string>
+    <string name="filter_uploading">Uploading</string>
+    <string name="filter_success">Success</string>
+    <string name="filter_failed">Failed</string>
+    <string name="queue_empty">Queue is empty</string>
+    <string name="queue_empty_description">New exercises will appear here automatically</string>
+    <string name="retry">Retry</string>
+    <string name="delete">Delete</string>
+    <string name="retry_count">Retry %1$d/%2$d</string>
+    
+    <!-- Exercise Activity -->
+    <string name="exercise">Exercise</string>
+    <string name="exercise_history">Exercise History</string>
+    <string name="no_exercises">No exercises on this date</string>
+    <string name="add_to_queue">Add to Queue</string>
+    <string name="view_on_strava">View on Strava</string>
+    <string name="route_data_available">Route data available</string>
+    
+    <!-- Status Labels -->
+    <string name="status_pending">Pending</string>
+    <string name="status_uploading">Uploading</string>
+    <string name="status_retrying">Retrying</string>
+    <string name="status_success">Success</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_queued">Queued</string>
+    <string name="status_synced">Synced</string>
+    <string name="status_not_synced">Not Synced</string>
+    <string name="status_muted">Muted</string>
+    <string name="status_connected">Connected</string>
+    <string name="subtitle_samsung_to_strava">Samsung Health → Strava</string>
+    
+    <!-- Additional UI Strings -->
+    <string name="status_not_connected">Not Connected</string>
+    <string name="pending">Pending</string>
+    <string name="never">Never</string>
+    <string name="no_recent_activity">No recent activity</string>
+    <string name="browse_exercise_history">Browse Exercise History</string>
+    <string name="view_exercises_by_date">View exercises by date from Samsung Health</string>
+    
+    <!-- Exercise Details -->
+    <string name="distance">Distance</string>
+    <string name="duration">Duration</string>
+    <string name="calories">Calories</string>
+    <string name="pace">Pace</string>
+    <string name="speed">Speed</string>
+    
+    <!-- Legacy Strings (for backward compatibility) -->
     <string name="version">SDK version:</string>
     <string name="date_picker_title">Select Date</string>
     <string name="date_picker_confirm_button">Confirm</string>
     <string name="ok">OK</string>
-    <string name="exercise">Exercise</string>
     <string name="connect_to_samsung_health">Connect to Samsung Health</string>
-    <!-- Strava Integration -->
     <string name="upload_to_strava">Upload to Strava</string>
     <string name="connect_strava">Connect to Strava</string>
     <string name="strava_connected">Strava Connected</string>

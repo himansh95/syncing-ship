@@ -9,16 +9,16 @@ import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.TextView
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.syncingship.app.R
-import com.syncingship.app.databinding.ExerciseListItemBinding
 import com.syncingship.app.utils.GpxUtils
 import com.syncingship.app.utils.StravaUploader
 import com.syncingship.app.utils.ExerciseUtils
@@ -26,7 +26,6 @@ import android.util.Log
 import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.request.DataType
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -36,13 +35,28 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ExerciseViewHolder {
-        val binding: ExerciseListItemBinding = DataBindingUtil.inflate(
-            LayoutInflater.from(parent.context),
-            R.layout.exercise_list_item,
-            parent,
-            false
-        )
-        return ExerciseViewHolder(binding)
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_exercise, parent, false)
+        Log.d("ExerciseAdapter", "onCreateViewHolder - inflated view: $view")
+        
+        // Deep inspection of the view hierarchy
+        fun inspectView(v: View, depth: Int = 0) {
+            val indent = "  ".repeat(depth)
+            val idName = try {
+                if (v.id != View.NO_ID) view.context.resources.getResourceEntryName(v.id) else "NO_ID"
+            } catch (e: Exception) {
+                "INVALID_ID"
+            }
+            Log.d("ExerciseAdapter", "$indent${v.javaClass.simpleName} id=$idName")
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    inspectView(v.getChildAt(i), depth + 1)
+                }
+            }
+        }
+        inspectView(view)
+        
+        return ExerciseViewHolder(view)
     }
 
     override fun getItemCount(): Int = exerciseDataList.size
@@ -57,8 +71,52 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
         notifyDataSetChanged()
     }
 
-    class ExerciseViewHolder(private val binding: ExerciseListItemBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    class ExerciseViewHolder(itemView: View) :
+        RecyclerView.ViewHolder(itemView) {
+
+        private val tvExerciseType: TextView
+        private val tvStartTime: TextView
+        private val tvDuration: TextView
+        private val tvDistance: TextView
+        private val tvCalories: TextView
+        private val tvExerciseSyncStatus: TextView?
+        private val btnDownloadGpx: MaterialButton
+        private val btnSyncToStrava: MaterialButton
+        
+        init {
+            Log.d("ExerciseAdapter", "ExerciseViewHolder init - itemView: $itemView")
+            tvExerciseType = itemView.findViewById(R.id.tv_exercise_type) ?: run {
+                Log.e("ExerciseAdapter", "tv_exercise_type is NULL!")
+                throw NullPointerException("tv_exercise_type not found")
+            }
+            tvStartTime = itemView.findViewById(R.id.tv_start_time) ?: run {
+                Log.e("ExerciseAdapter", "tv_start_time is NULL!")
+                throw NullPointerException("tv_start_time not found")
+            }
+            tvDuration = itemView.findViewById(R.id.tv_duration) ?: run {
+                Log.e("ExerciseAdapter", "tv_duration is NULL!")
+                throw NullPointerException("tv_duration not found")
+            }
+            tvDistance = itemView.findViewById(R.id.tv_distance) ?: run {
+                Log.e("ExerciseAdapter", "tv_distance is NULL!")
+                throw NullPointerException("tv_distance not found")
+            }
+            tvCalories = itemView.findViewById(R.id.tv_calories) ?: run {
+                Log.e("ExerciseAdapter", "tv_calories is NULL!")
+                throw NullPointerException("tv_calories not found")
+            }
+            // Sync status badge - TODO: Uncomment when R.id is generated properly
+            // tvExerciseSyncStatus = itemView.findViewById(R.id.exercise_item_sync_status)
+            tvExerciseSyncStatus = null // Placeholder for now
+            btnDownloadGpx = itemView.findViewById(R.id.btn_download_gpx) ?: run {
+                Log.e("ExerciseAdapter", "btn_download_gpx is NULL!")
+                throw NullPointerException("btn_download_gpx not found")
+            }
+            btnSyncToStrava = itemView.findViewById(R.id.btn_sync_to_strava) ?: run {
+                Log.e("ExerciseAdapter", "btn_sync_to_strava is NULL!")
+                throw NullPointerException("btn_sync_to_strava not found")
+            }
+        }
 
         fun bind(exerciseData: HealthDataPoint) {
             // Debug: Log the HealthDataPoint for analysis
@@ -68,12 +126,12 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             Log.d("ExerciseAdapter", "End time: ${exerciseData.endTime}")
             
             // Real data: Start time from HealthDataPoint
-            binding.startTime.text = SimpleDateFormat("HH:mm", Locale.getDefault())
+            tvStartTime.text = SimpleDateFormat("HH:mm", Locale.getDefault())
                 .format(Date(exerciseData.startTime.toEpochMilli()))
             
             // Real data: Exercise type using Samsung Health constants
             val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
-            binding.exerciseType.text = exerciseType
+            tvExerciseType.text = exerciseType
             
             // Real data: Duration - Calculate from start/end times since DURATION field doesn't exist
             val duration = exerciseData.endTime?.let { endTime ->
@@ -81,7 +139,7 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                 val durationMinutes = calculatedDurationMs / (60 * 1000)
                 "${durationMinutes}m"
             } ?: "N/A"
-            binding.duration.text = duration
+            tvDuration.text = duration
             
             // Extract exercise session data - now we know the structure!
             var totalCalories = 0.0
@@ -128,10 +186,10 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                     }
                     
                     // Display the extracted data
-                    binding.calories.text = if (totalCalories > 0) "${totalCalories.toInt()} cal" else "N/A"
+                    tvCalories.text = if (totalCalories > 0) "${totalCalories.toInt()}" else "N/A"
                     
                     // Convert meters to kilometers for display
-                    binding.distance.text = if (totalDistance > 0) {
+                    tvDistance.text = if (totalDistance > 0) {
                         val distanceKm = totalDistance / 1000.0
                         String.format("%.2f km", distanceKm)
                     } else "N/A"
@@ -139,43 +197,36 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
                     Log.d("ExerciseAdapter", "Total - Calories: ${totalCalories.toInt()}, Distance: ${String.format("%.2f", totalDistance/1000)} km")
                     
                 } else {
-                    binding.calories.text = "No sessions"
-                    binding.distance.text = "No sessions"
+                    tvCalories.text = "N/A"
+                    tvDistance.text = "N/A"
                 }
                 
             } catch (e: Exception) {
                 Log.e("ExerciseAdapter", "Error extracting session data: ${e.message}")
-                binding.calories.text = "Error"
-                binding.distance.text = "Error"
+                tvCalories.text = "N/A"
+                tvDistance.text = "N/A"
             }
             
-            // Check if exercise has location data and show/hide download button accordingly
-            setupDownloadButton(exerciseData)
-            
-            // Setup Strava upload button
-            setupStravaUploadButton(exerciseData)
-            
-            // Display location data information
-            displayLocationData(exerciseData)
+            // Check if exercise has location data and show/hide buttons accordingly
+            val hasLocationData = GpxUtils.hasLocationData(exerciseData)
+            setupDownloadButton(exerciseData, hasLocationData)
+            setupStravaUploadButton(exerciseData, hasLocationData)
         }
         
-        private fun setupDownloadButton(exerciseData: HealthDataPoint) {
+        private fun setupDownloadButton(exerciseData: HealthDataPoint, hasLocationData: Boolean) {
             try {
                 Log.d("ExerciseAdapter", "=== Setting up download button ===")
-                Log.d("ExerciseAdapter", "About to call GpxUtils.hasLocationData()...")
-                val hasLocationData = GpxUtils.hasLocationData(exerciseData)
-                Log.d("ExerciseAdapter", "GpxUtils returned: $hasLocationData")
                 Log.d("ExerciseAdapter", "Exercise has location data: $hasLocationData")
                 
                 if (hasLocationData) {
-                    binding.downloadGpxButton.visibility = View.VISIBLE
-                    binding.downloadGpxButton.setOnClickListener {
+                    btnDownloadGpx.visibility = View.VISIBLE
+                    btnDownloadGpx.setOnClickListener {
                         Log.d("ExerciseAdapter", "GPX download button clicked!")
                         handleGpxDownload(exerciseData)
                     }
                     Log.d("ExerciseAdapter", "Download GPX button made VISIBLE")
                 } else {
-                    binding.downloadGpxButton.visibility = View.GONE
+                    btnDownloadGpx.visibility = View.GONE
                     Log.d("ExerciseAdapter", "Download GPX button hidden - no location data")
                 }
             } catch (e: Exception) {
@@ -183,19 +234,16 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             }
         }
         
-        private fun setupStravaUploadButton(exerciseData: HealthDataPoint) {
+        private fun setupStravaUploadButton(exerciseData: HealthDataPoint, hasLocationData: Boolean) {
             try {
-                val context = binding.root.context
-                val hasLocationData = GpxUtils.hasLocationData(exerciseData)
-                
                 if (hasLocationData) {
-                    binding.uploadStravaButton.visibility = View.VISIBLE
-                    binding.uploadStravaButton.setOnClickListener {
+                    btnSyncToStrava.visibility = View.VISIBLE
+                    btnSyncToStrava.setOnClickListener {
                         handleStravaUpload(exerciseData)
                     }
                     Log.d("ExerciseAdapter", "Strava upload button made VISIBLE")
                 } else {
-                    binding.uploadStravaButton.visibility = View.GONE
+                    btnSyncToStrava.visibility = View.GONE
                     Log.d("ExerciseAdapter", "Strava upload button hidden - no location data")
                 }
             } catch (e: Exception) {
@@ -204,7 +252,7 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
         }
         
         private fun handleStravaUpload(exerciseData: HealthDataPoint) {
-            val context = binding.root.context
+            val context = itemView.context
             
             // Check if context is a LifecycleOwner (Activity or Fragment)
             if (context !is LifecycleOwner) {
@@ -232,14 +280,14 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             ).show()
             
             // Disable button during upload
-            binding.uploadStravaButton.isEnabled = false
+            btnSyncToStrava.isEnabled = false
             
             // Upload to Strava
             context.lifecycleScope.launch {
                 val result = stravaUploader.uploadExercise(exerciseData)
                 
                 // Re-enable button
-                binding.uploadStravaButton.isEnabled = true
+                btnSyncToStrava.isEnabled = true
                 
                 result.onSuccess { message ->
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
@@ -252,76 +300,8 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             }
         }
         
-        private fun displayLocationData(exerciseData: HealthDataPoint) {
-            try {
-                Log.d("ExerciseAdapter", "Extracting location data...")
-                
-                // Get location data from sessions -> route
-                val locationPoints = mutableListOf<com.samsung.android.sdk.health.data.data.entries.ExerciseLocation>()
-                val sessions = exerciseData.getValue(DataType.ExerciseType.SESSIONS)
-                
-                if (sessions is List<*>) {
-                    sessions.forEach { session ->
-                        session?.let { sessionObj ->
-                            try {
-                                val getRouteMethod = sessionObj.javaClass.getMethod("getRoute")
-                                val route = getRouteMethod.invoke(sessionObj)
-                                if (route is List<*>) {
-                                    route.forEach { location ->
-                                        Log.d("ExerciseAdapter", "Extracted location object: $location")
-                                        if (location is com.samsung.android.sdk.health.data.data.entries.ExerciseLocation) {
-                                            locationPoints.add(location)
-                                        }
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                Log.e("ExerciseAdapter", "Error extracting route from session", e)
-                            }
-                        }
-                    }
-                }
-                
-                if (locationPoints.isNotEmpty()) {
-                    binding.locationLayout.visibility = View.VISIBLE
-                    
-                    // Display location information
-                    val firstPoint = locationPoints.first()
-                    val lastPoint = locationPoints.last()
-                    
-                    val locationInfo = buildString {
-                        append("GPS Points: ${locationPoints.size}\n")
-                        append("Start: ${String.format("%.6f", firstPoint.latitude)}, ${String.format("%.6f", firstPoint.longitude)}\n")
-                        
-                        if (locationPoints.size > 1) {
-                            append("End: ${String.format("%.6f", lastPoint.latitude)}, ${String.format("%.6f", lastPoint.longitude)}")
-                        }
-                        
-                        // Calculate elevation gain if altitude data is available
-                        val altitudes = locationPoints.mapNotNull { it.altitude }
-                        if (altitudes.isNotEmpty()) {
-                            val minAlt = altitudes.minOrNull() ?: 0.0f
-                            val maxAlt = altitudes.maxOrNull() ?: 0.0f
-                            val elevationGain = maxAlt - minAlt
-                            if (elevationGain > 0) {
-                                append("\nElevation Gain: ${String.format("%.0f", elevationGain)} m")
-                            }
-                        }
-                    }
-                    
-                    binding.locationInfo.text = locationInfo
-                    Log.d("ExerciseAdapter", "Location data displayed: ${locationPoints.size} points")
-                } else {
-                    binding.locationLayout.visibility = View.GONE
-                    Log.d("ExerciseAdapter", "No location data to display")
-                }
-            } catch (e: Exception) {
-                Log.e("ExerciseAdapter", "Error displaying location data", e)
-                binding.locationLayout.visibility = View.GONE
-            }
-        }
-        
         private fun handleGpxDownload(exerciseData: HealthDataPoint) {
-            val context = binding.root.context
+            val context = itemView.context
             
             // Check permissions for older Android versions
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

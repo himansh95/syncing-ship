@@ -5,14 +5,12 @@ package com.syncingship.app.activity
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.databinding.DataBindingUtil
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.syncingship.app.R
-import com.syncingship.app.databinding.ExerciseBinding
 import com.syncingship.app.adapters.ExerciseAdapter
 import com.syncingship.app.utils.AppConstants.currentDate
 import com.syncingship.app.utils.AppConstants.minimumDate
@@ -34,7 +32,6 @@ import android.util.Log
 
 class ExerciseActivity : AppCompatActivity() {
 
-    private lateinit var binding: ExerciseBinding
     private lateinit var exerciseAdapter: ExerciseAdapter
     private lateinit var exerciseViewModel: ExerciseViewModel
     private lateinit var uploadQueueViewModel: UploadQueueViewModel
@@ -48,6 +45,7 @@ class ExerciseActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.exercise_modern)
 
         exerciseViewModel = ViewModelProvider(
             this, HealthViewModelFactory(this)
@@ -65,49 +63,96 @@ class ExerciseActivity : AppCompatActivity() {
 
         exerciseAdapter = ExerciseAdapter()
 
-        binding = DataBindingUtil
-            .setContentView<ExerciseBinding>(this, R.layout.exercise)
-            .apply {
-                viewModel = exerciseViewModel
-                exerciseList.layoutManager = LinearLayoutManager(this@ExerciseActivity)
-                exerciseList.adapter = exerciseAdapter
-            }
+        // Initialize views
+        initializeViews()
+        
+        // Setup toolbar
+        setupToolbar()
 
         initializeOnClickListeners()
         setSwipeDetector()
         setExerciseDataObservers()
         setupBackgroundSync()
     }
-
-    private fun initializeOnClickListeners() {
-        binding.movePreviousDate.setOnClickListener {
-            movePreviousDate()
-        }
-
-        binding.moveNextDate.setOnClickListener {
-            moveNextDate()
-        }
-
-        binding.datePicker.setOnClickListener {
-            showDatePickerDialogueBox(this@ExerciseActivity, startDate) { newStartDate ->
-                startDate = newStartDate
-                if (startDate == minimumDate) {
-                    binding.movePreviousDate.setColorFilter(getColor(R.color.silver))
-                } else {
-                    binding.movePreviousDate.setColorFilter(getColor(R.color.black))
-                }
-                if (newStartDate == currentDate) {
-                    binding.moveNextDate.setColorFilter(getColor(R.color.silver))
-                } else {
-                    binding.moveNextDate.setColorFilter(getColor(R.color.black))
-                }
-                exerciseViewModel.readExerciseData(startDate)
-            }
+    
+    private fun initializeViews() {
+        val recyclerView = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rv_exercise_list)
+        recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.adapter = exerciseAdapter
+    }
+    
+    private fun setupToolbar() {
+        val toolbar = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        toolbar.setNavigationOnClickListener {
+            finish()
         }
     }
 
+    private fun initializeOnClickListeners() {
+        val btnPreviousDay = findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_previous_day)
+        val btnNextDay = findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_next_day)
+        val layoutDatePicker = findViewById<android.widget.LinearLayout>(R.id.layout_date_picker)
+        
+        btnPreviousDay.setOnClickListener {
+            movePreviousDate()
+        }
+
+        btnNextDay.setOnClickListener {
+            moveNextDate()
+        }
+
+        layoutDatePicker.setOnClickListener {
+            showDatePickerDialogueBox(this@ExerciseActivity, startDate) { newStartDate ->
+                startDate = newStartDate
+                updateDateDisplay()
+                updateNavigationButtons()
+                exerciseViewModel.readExerciseData(startDate)
+            }
+        }
+        
+        // Initial update
+        updateDateDisplay()
+        updateNavigationButtons()
+    }
+    
+    private fun updateDateDisplay() {
+        val tvSelectedDate = findViewById<android.widget.TextView>(R.id.tv_selected_date)
+        val tvDayLabel = findViewById<android.widget.TextView>(R.id.tv_day_label)
+        
+        // Format date
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+        tvSelectedDate.text = startDate.format(formatter)
+        
+        // Update day label
+        tvDayLabel.text = when {
+            startDate == currentDate -> "Today"
+            startDate == currentDate.minusDays(1) -> "Yesterday"
+            startDate == currentDate.plusDays(1) -> "Tomorrow"
+            else -> {
+                val dayOfWeek = startDate.dayOfWeek.toString().lowercase().replaceFirstChar { it.uppercase() }
+                dayOfWeek
+            }
+        }
+    }
+    
+    private fun updateNavigationButtons() {
+        val btnPreviousDay = findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_previous_day)
+        val btnNextDay = findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_next_day)
+        
+        // Disable previous button if at minimum date
+        btnPreviousDay.isEnabled = startDate > minimumDate
+        btnPreviousDay.alpha = if (startDate > minimumDate) 1.0f else 0.3f
+        
+        // Disable next button if at current date
+        btnNextDay.isEnabled = startDate < currentDate
+        btnNextDay.alpha = if (startDate < currentDate) 1.0f else 0.3f
+    }
+
     private fun setSwipeDetector() {
-        SwipeDetector(binding.exerciseList).setOnSwipeListener(object : OnSwipeEvent {
+        val recyclerView = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rv_exercise_list)
+        SwipeDetector(recyclerView).setOnSwipeListener(object : OnSwipeEvent {
             override fun swipeEventDetected(
                 swipeType: SwipeTypeEnum
             ) {
@@ -121,9 +166,28 @@ class ExerciseActivity : AppCompatActivity() {
     }
 
     private fun setExerciseDataObservers() {
+        val recyclerView = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rv_exercise_list)
+        val emptyState = findViewById<android.widget.LinearLayout>(R.id.layout_empty_state)
+        val exerciseCountCard = findViewById<com.google.android.material.card.MaterialCardView>(R.id.card_exercise_count)
+        val exerciseCountText = findViewById<android.widget.TextView>(R.id.tv_exercise_count)
+        val loadingState = findViewById<android.widget.LinearLayout>(R.id.layout_loading)
+        
         /**  Update exercise UI */
-        exerciseViewModel.exerciseData.observe(this) {
-            exerciseAdapter.updateList(it)
+        exerciseViewModel.exerciseData.observe(this) { exercises ->
+            exerciseAdapter.updateList(exercises)
+            
+            // Show/hide empty state
+            val isEmpty = exercises.isEmpty()
+            recyclerView.visibility = if (isEmpty) android.view.View.GONE else android.view.View.VISIBLE
+            emptyState.visibility = if (isEmpty) android.view.View.VISIBLE else android.view.View.GONE
+            exerciseCountCard.visibility = if (isEmpty) android.view.View.GONE else android.view.View.VISIBLE
+            loadingState.visibility = android.view.View.GONE
+            
+            // Update exercise count
+            if (!isEmpty) {
+                val countText = if (exercises.size == 1) "1 Activity" else "${exercises.size} Activities"
+                exerciseCountText.text = countText
+            }
         }
 
         /** Show toast on exception occurrence **/
@@ -133,6 +197,8 @@ class ExerciseActivity : AppCompatActivity() {
                     if(exception.message!! != "Default"){
                         showToast(this@ExerciseActivity, exception.message!!)
                         resolveException(exception, this@ExerciseActivity)
+                        // Hide loading state on error
+                        loadingState.visibility = android.view.View.GONE
                     }
                 }
             }
@@ -141,9 +207,7 @@ class ExerciseActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (startDate == currentDate) {
-            binding.moveNextDate.setColorFilter(getColor(R.color.silver))
-        }
+        updateNavigationButtons()
         exerciseViewModel.readExerciseData(startDate)
         
         // Detect new exercises when activity resumes
@@ -206,10 +270,8 @@ class ExerciseActivity : AppCompatActivity() {
     private fun movePreviousDate() {
         if (startDate > minimumDate) {
             startDate = startDate.minusDays(1)
-            if (startDate == minimumDate) {
-                binding.movePreviousDate.setColorFilter(getColor(R.color.silver))
-            }
-            binding.moveNextDate.setColorFilter(getColor(R.color.black))
+            updateDateDisplay()
+            updateNavigationButtons()
             exerciseViewModel.readExerciseData(startDate)
         }
     }
@@ -217,10 +279,8 @@ class ExerciseActivity : AppCompatActivity() {
     private fun moveNextDate() {
         if (startDate < currentDate) {
             startDate = startDate.plusDays(1)
-            if (startDate == currentDate) {
-                binding.moveNextDate.setColorFilter(getColor(R.color.silver))
-            }
-            binding.movePreviousDate.setColorFilter(getColor(R.color.black))
+            updateDateDisplay()
+            updateNavigationButtons()
             exerciseViewModel.readExerciseData(startDate)
         }
     }
