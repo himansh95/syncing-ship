@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.syncingship.app.R
 import com.syncingship.app.database.UploadQueueEntity
 import com.syncingship.app.database.UploadStatus
+import com.syncingship.app.utils.ExerciseUtils
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -42,7 +43,7 @@ class QueueAdapter(
         private val distance: TextView = itemView.findViewById(R.id.tv_distance)
         private val calories: TextView = itemView.findViewById(R.id.tv_calories)
         private val statusBadge: TextView = itemView.findViewById(R.id.tv_status_badge)
-        private val activityIcon: ImageView = itemView.findViewById(R.id.iv_activity_icon)
+        private val activityEmoji: TextView = itemView.findViewById(R.id.tv_activity_emoji)
         private val retryCount: TextView = itemView.findViewById(R.id.tv_retry_count)
         private val errorMessage: TextView = itemView.findViewById(R.id.tv_error_message)
         private val actionsLayout: LinearLayout = itemView.findViewById(R.id.layout_actions)
@@ -63,8 +64,8 @@ class QueueAdapter(
             distance.text = String.format("%.2f km", distanceKm)
             calories.text = String.format("%.0f cal", item.calories)
             
-            // Set activity icon based on type
-            activityIcon.setImageResource(getActivityIcon(item.exerciseType))
+            // Set activity emoji based on type
+            activityEmoji.text = ExerciseUtils.getExerciseEmoji(item.exerciseType)
             
             // Set status badge
             when (item.status) {
@@ -158,15 +159,6 @@ class QueueAdapter(
             deleteButton.setOnClickListener { onDeleteClick(item) }
         }
         
-        private fun getActivityIcon(exerciseType: String): Int {
-            return when {
-                exerciseType.contains("run", ignoreCase = true) -> R.drawable.ic_exercise
-                exerciseType.contains("walk", ignoreCase = true) -> R.drawable.ic_exercise
-                exerciseType.contains("cycle", ignoreCase = true) -> R.drawable.ic_exercise
-                exerciseType.contains("bike", ignoreCase = true) -> R.drawable.ic_exercise
-                else -> R.drawable.ic_exercise
-            }
-        }
     }
     
     class DiffCallback : DiffUtil.ItemCallback<UploadQueueEntity>() {

@@ -16,7 +16,8 @@
             android:layout_height="match_parent"
             android:fillViewport="true"
             android:paddingBottom="80dp"
-            android:clipToPadding="false">            <LinearLayout
+            android:clipToPadding="false">            
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -57,14 +58,12 @@
                             android:gravity="center_vertical"
                             android:padding="@dimen/spacing_small"
                             android:background="@drawable/card_background"
-                            android:layout_marginBottom="@dimen/spacing_small">
-
-                            <ImageView
+                            android:layout_marginBottom="@dimen/spacing_small">                            <ImageView
                                 android:id="@+id/samsung_health_icon"
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:src="@drawable/ic_exercise"
-                                app:tint="@color/primary" />
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:src="@drawable/ic_samsung_health"
+                                android:contentDescription="@string/samsung_health" />
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -106,14 +105,12 @@
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
                             android:padding="@dimen/spacing_small"
-                            android:background="@drawable/card_background">
-
-                            <ImageView
+                            android:background="@drawable/card_background">                            <ImageView
                                 android:id="@+id/strava_icon"
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:src="@drawable/ic_strava"
-                                app:tint="@color/secondary" />
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:src="@drawable/ic_strava_circle"
+                                android:contentDescription="@string/strava" />
 
                             <LinearLayout
                                 android:layout_width="0dp"

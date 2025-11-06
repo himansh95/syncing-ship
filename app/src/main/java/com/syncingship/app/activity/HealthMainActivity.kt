@@ -266,22 +266,20 @@ class HealthMainActivity : AppCompatActivity() {
             else -> {
                 syncButtonText.text = getString(R.string.sync_now)            }
         }
-    }    private fun updateConnectionStatus() {
-        // Samsung Health status - check permissions asynchronously
+    }    private fun updateConnectionStatus() {        // Samsung Health status - check permissions asynchronously
+        // Keep branded icon, only update text and status indicator
         lifecycleScope.launch {
             val isConnected = healthMainViewModel.isSamsungHealthConnected()
             if (isConnected) {
-                samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_online)
                 samsungHealthStatusText.text = getString(R.string.status_connected)
                 samsungHealthStatusText.setTextColor(getColor(R.color.status_success))
             } else {
-                samsungHealthStatusIcon.setImageResource(android.R.drawable.presence_offline)
                 samsungHealthStatusText.text = getString(R.string.status_not_connected)
                 samsungHealthStatusText.setTextColor(getColor(R.color.status_error))
             }
         }        // Strava status - check authentication
+        // Keep branded icon, only update text and connection button
         if (stravaAuthManager.isAuthenticated()) {
-            stravaStatusIcon.setImageResource(android.R.drawable.presence_online)
             stravaStatusText.text = getString(R.string.status_connected)
             stravaStatusText.setTextColor(getColor(R.color.status_success))
             // Show disconnect link when connected (small red text)
@@ -289,7 +287,6 @@ class HealthMainActivity : AppCompatActivity() {
             connectStravaButton.text = getString(R.string.disconnect)
             connectStravaButton.setTextColor(getColor(R.color.error))
         } else {
-            stravaStatusIcon.setImageResource(android.R.drawable.presence_offline)
             stravaStatusText.text = getString(R.string.status_not_connected)
             stravaStatusText.setTextColor(getColor(R.color.status_error))
             // Show connect link when not connected (blue text)

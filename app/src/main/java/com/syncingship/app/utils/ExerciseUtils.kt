@@ -157,4 +157,42 @@ object ExerciseUtils {
             return false
         }
     }
+    
+    /**
+     * Returns an appropriate emoji for the given exercise type
+     * @param exerciseType The exercise type name (e.g., "Running", "Cycling", etc.)
+     * @return An emoji string representing the exercise type
+     */
+    fun getExerciseEmoji(exerciseType: String): String {
+        // log exerciseType to file for debugging
+        return when {
+            exerciseType.contains("run", ignoreCase = true) -> "🏃"
+            exerciseType.contains("walk", ignoreCase = true) -> "🚶"
+            exerciseType.contains("hike", ignoreCase = true) -> "🥾"
+            exerciseType.contains("cycle", ignoreCase = true) -> "🚴"
+            exerciseType.contains("cycling", ignoreCase = true) -> "🚴"
+            exerciseType.contains("bike", ignoreCase = true) -> "🚴"
+            exerciseType.contains("biking", ignoreCase = true) -> "🚴"
+            exerciseType.contains("swim", ignoreCase = true) -> "🏊"
+            exerciseType.contains("yoga", ignoreCase = true) -> "🧘"
+            exerciseType.contains("gym", ignoreCase = true) -> "💪"
+            exerciseType.contains("workout", ignoreCase = true) -> "💪"
+            exerciseType.contains("ski", ignoreCase = true) -> "⛷️"
+            exerciseType.contains("tennis", ignoreCase = true) -> "🎾"
+            exerciseType.contains("basketball", ignoreCase = true) -> "🏀"
+            exerciseType.contains("football", ignoreCase = true) -> "⚽"
+            exerciseType.contains("soccer", ignoreCase = true) -> "⚽"
+            exerciseType.contains("golf", ignoreCase = true) -> "⛳"
+            exerciseType.contains("rowing", ignoreCase = true) -> "🚣"
+            exerciseType.contains("kayak", ignoreCase = true) -> "🛶"
+            exerciseType.contains("paddle", ignoreCase = true) -> "🛶"
+            exerciseType.contains("climb", ignoreCase = true) -> "🧗"
+            exerciseType.contains("skate", ignoreCase = true) -> "⛸️"
+            exerciseType.contains("dance", ignoreCase = true) -> "💃"
+            exerciseType.contains("martial", ignoreCase = true) -> "🥋"
+            exerciseType.contains("boxing", ignoreCase = true) -> "🥊"
+            exerciseType.contains("surf", ignoreCase = true) -> "🏄"
+            else -> "🏃" // Default to running
+        }
+    }
 }

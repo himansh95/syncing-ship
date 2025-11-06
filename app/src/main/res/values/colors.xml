@@ -5,7 +5,7 @@
     <!-- Primary Colors (Modern Purple/Blue) -->
     <color name="primary">#6C63FF</color>
     <color name="primary_variant">#5850E6</color>
-    <color name="primary_light">#8A84FF</color>
+    <color name="primary_light">#B0ABFF</color>
     <color name="on_primary">#FFFFFF</color>
     
     <!-- Secondary Colors (Strava Orange) -->

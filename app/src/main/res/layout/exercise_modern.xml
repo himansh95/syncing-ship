@@ -22,7 +22,7 @@
             android:layout_height="?attr/actionBarSize"
             android:background="@color/surface"
             app:navigationIcon="@drawable/ic_arrow_back"
-            app:title="@string/exercise"
+            app:title="@string/exercise_history"
             app:titleTextColor="@color/on_surface" />
 
         <!-- Date Navigation Card -->

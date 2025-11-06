@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+
+    <!-- Orange circle background -->
+    <path
+        android:fillColor="#FC4C02"
+        android:pathData="M20,20m-20,0a20,20 0,1,1 40,0a20,20 0,1,1 -40,0" />
+
+    <!-- Centered Strava logo in white -->
+    <group
+        android:translateX="7"
+        android:translateY="7">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169" />
+    </group>
+
+</vector>

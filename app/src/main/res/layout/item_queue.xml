@@ -22,16 +22,14 @@
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
-            <!-- Activity Icon -->
-            <ImageView
-                android:id="@+id/iv_activity_icon"
+            <!-- Activity Emoji -->
+            <TextView
+                android:id="@+id/tv_activity_emoji"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:src="@drawable/ic_exercise"
-                android:padding="12dp"
-                android:background="@drawable/icon_background"
-                app:tint="@color/primary"
-                tools:ignore="ContentDescription" />
+                android:gravity="center"
+                android:textSize="32sp"
+                tools:text="🏃" />
 
             <!-- Activity Info -->
             <LinearLayout

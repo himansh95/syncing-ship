@@ -75,6 +75,7 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
         RecyclerView.ViewHolder(itemView) {
 
         private val tvExerciseType: TextView
+        private val tvExerciseEmoji: TextView
         private val tvStartTime: TextView
         private val tvDuration: TextView
         private val tvDistance: TextView
@@ -88,6 +89,10 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             tvExerciseType = itemView.findViewById(R.id.tv_exercise_type) ?: run {
                 Log.e("ExerciseAdapter", "tv_exercise_type is NULL!")
                 throw NullPointerException("tv_exercise_type not found")
+            }
+            tvExerciseEmoji = itemView.findViewById(R.id.tv_exercise_emoji) ?: run {
+                Log.e("ExerciseAdapter", "tv_exercise_emoji is NULL!")
+                throw NullPointerException("tv_exercise_emoji not found")
             }
             tvStartTime = itemView.findViewById(R.id.tv_start_time) ?: run {
                 Log.e("ExerciseAdapter", "tv_start_time is NULL!")
@@ -132,6 +137,10 @@ class ExerciseAdapter : RecyclerView.Adapter<ExerciseAdapter.ExerciseViewHolder>
             // Real data: Exercise type using Samsung Health constants
             val exerciseType = ExerciseUtils.getExerciseType(exerciseData)
             tvExerciseType.text = exerciseType
+            
+            // Set exercise emoji based on type
+            Log.d("ExerciseAdapter", "Determining emoji for exercise type: $exerciseType")
+            tvExerciseEmoji.text = ExerciseUtils.getExerciseEmoji(exerciseType)
             
             // Real data: Duration - Calculate from start/end times since DURATION field doesn't exist
             val duration = exerciseData.endTime?.let { endTime ->

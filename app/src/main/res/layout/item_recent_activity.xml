@@ -18,15 +18,14 @@
         android:padding="@dimen/spacing_medium"
         android:gravity="center_vertical">
 
-        <!-- Activity Icon -->
-        <ImageView
-            android:id="@+id/iv_activity_icon"
+        <!-- Activity Icon (Emoji) -->
+        <TextView
+            android:id="@+id/tv_activity_emoji"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:src="@drawable/ic_exercise"
-            android:padding="8dp"
-            android:background="@drawable/icon_background"
-            app:tint="@color/primary"
+            android:gravity="center"
+            android:textSize="28sp"
+            tools:text="🏃"
             tools:ignore="ContentDescription" />
 
         <!-- Activity Info -->
