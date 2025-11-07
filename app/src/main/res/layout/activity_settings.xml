@@ -33,6 +33,18 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <!-- General Settings Header -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="General Settings"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/on_surface"
+                android:paddingBottom="8dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp" />
+
             <!-- Auto Sync Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
@@ -47,15 +59,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Sync Settings"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/on_surface"
-                        android:paddingBottom="12dp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"

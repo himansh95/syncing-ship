@@ -27,6 +27,7 @@ class ExerciseChangeDetector(
     private val uploadDao = database.uploadQueueDao()
     private val tokenDao = database.changeTokenDao()
     private val fileLogger = FileLogger(context)
+    private val syncPreferences = SyncPreferences(context)
     
     companion object {
         private const val DATA_TYPE_KEY = "EXERCISE"
@@ -57,11 +58,18 @@ class ExerciseChangeDetector(
                     .setPageSize(100)
                     .build()
             } else {
-                // First sync - get changes from last 2 hours
-                val twoHoursAgo = Instant.now().minusSeconds(2 * 60 * 60)
+                // First sync or no token - get changes from last fetch time
+                val lastFetchTime = syncPreferences.lastSamsungHealthFetchTime
+                val fetchFrom = if (lastFetchTime > 0) {
+                    // Fetch from last stored time
+                    Instant.ofEpochMilli(lastFetchTime)
+                } else {
+                    // Very first sync - get changes from last 2 hours
+                    Instant.now().minusSeconds(2 * 60 * 60)
+                }
                 val now = Instant.now()
-                val timeFilter = InstantTimeFilter.of(twoHoursAgo, now)
-                fileLogger.d(TAG, "First sync - requesting changes since 2 hours ago")
+                val timeFilter = InstantTimeFilter.of(fetchFrom, now)
+                fileLogger.d(TAG, "Fetching changes from ${fetchFrom} to ${now}")
                 DataTypes.EXERCISE.changedDataRequestBuilder
                     .setChangeTimeFilter(timeFilter)
                     .setPageSize(100)
@@ -150,6 +158,11 @@ class ExerciseChangeDetector(
             }
             
             fileLogger.i(TAG, "Change detection summary: ${changes.size} total, $upsertCount upserts, $deleteCount deletes, $queuedCount queued, $skippedCount skipped")
+            
+            // Update the last fetch timestamp
+            syncPreferences.lastSamsungHealthFetchTime = System.currentTimeMillis()
+            fileLogger.d(TAG, "Updated last Samsung Health fetch time")
+            
             queuedCount
             
         } catch (e: Exception) {

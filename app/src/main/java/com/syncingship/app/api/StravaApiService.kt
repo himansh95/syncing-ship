@@ -61,7 +61,12 @@ data class StravaTokenResponse(
     val access_token: String,
     val refresh_token: String,
     val expires_at: Long,
-    val expires_in: Int
+    val expires_in: Int,
+    val athlete: StravaTokenAthlete?
+)
+
+data class StravaTokenAthlete(
+    val id: Long
 )
 
 data class StravaUploadResponse(
