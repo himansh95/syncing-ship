@@ -50,6 +50,21 @@ Syncing Ship automatically syncs your GPS-tracked exercises from Samsung Health 
 
 ---
 
+## 📸 Screenshots
+
+<div align="center">
+  <img src="docs/screens/home_page.jpeg" alt="Home Page" width="200"/>
+  <img src="docs/screens/exercise_history.jpeg" alt="Exercise History" width="200"/>
+  <img src="docs/screens/upload_queue.jpeg" alt="Upload Queue" width="200"/>
+  <img src="docs/screens/settings.jpeg" alt="Settings" width="200"/>
+</div>
+
+<p align="center">
+  <em>Home Dashboard • Exercise History • Upload Queue • Settings</em>
+</p>
+
+---
+
 ## 📱 How It Works
 
 ```
@@ -781,7 +796,7 @@ This project is for **educational and personal use**.
 
 ### Issues
 
-Found a bug? [Open an issue](https://github.com/yourusername/syncing-ship/issues)
+Found a bug? [Open an issue](https://github.com/yourusername/syncings-ship/issues)
 
 ### FAQ
 
