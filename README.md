@@ -44,7 +44,6 @@ Syncing Ship automatically syncs your GPS-tracked exercises from Samsung Health 
 ### 🎨 Modern Design
 - Ocean-themed Material Design UI
 - Custom ship icon with sync arrows
-- Dark mode support
 - Smooth animations and transitions
 - Bottom navigation for easy access
 
@@ -661,12 +660,12 @@ EOF
 - [x] Background sync every 15 minutes
 - [x] Upload queue with retry logic
 - [x] Activity muting
-- [x] Dark mode support
 - [x] Persistent file logging
 
 ### Future Enhancements 🚧
 
 #### v2.1 - User Customization
+- [ ] Dark mode support
 - [ ] Configurable sync interval
 - [ ] Custom activity type mappings
 - [ ] Exclude specific exercise types
