@@ -20,11 +20,4 @@
         app:showAsAction="never"
         android:title="Settings"
         android:icon="@android:drawable/ic_menu_preferences"/>
-    <item
-        android:id="@+id/menu_test_notification"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:showAsAction="never"
-        android:title="Test Notification"
-        android:icon="@android:drawable/ic_popup_reminder"/>
 </menu>

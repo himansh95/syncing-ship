@@ -317,24 +317,8 @@ class HealthMainActivity : AppCompatActivity() {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
             }
-            R.id.menu_test_notification -> {
-                testNotification()
-                true
-            }
             else -> super.onOptionsItemSelected(item)
         }
-    }
-
-    private fun testNotification() {
-        val notificationHelper = com.syncingship.app.utils.NotificationHelper(this)
-        notificationHelper.showActivityUploadedNotification(
-            activityName = "Test Activity",
-            activityId = "test123",
-            distance = 5000f,
-            calories = 300f,
-            isMuted = true
-        )
-        com.syncingship.app.utils.showToast(this, "Test notification sent!")
     }
 
     override fun onStop() {
